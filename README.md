@@ -18,25 +18,25 @@
 
 ![SimpleRec: elegir qué grabar, la barra flotante y el vídeo terminado](docs/img/portada.png)
 
-SimpleRec es una grabadora de pantalla para Windows pensada para **tutoriales, demos y explicaciones**. No hay escenas, mezcladores ni paneles que aprender. Sin cuenta, sin nube y sin telemetría: tus vídeos no salen de tu equipo.
+SimpleRec es una grabadora de pantalla para Windows pensada para **tutoriales, demos y explicaciones**. No hay que montar escenas ni configurar un mezclador. No pide cuenta, no usa la nube y no envía telemetría. Tus vídeos no salen de tu equipo.
 
-## Por qué te va a gustar
+## Qué hace
 
 | | |
 |---|---|
-| ⚡ **Instantánea** | Sin cuenta atrás, empieza a grabar en 0,3 s. Al terminar guarda en 0,4 s: el MP4 ya está listo, sin conversiones. |
-| 🪶 **Ligera** | La gráfica codifica el vídeo. Grabar a 1080p y 30 fps gasta en torno al 7 % de *un solo núcleo*. |
-| 🛟 **No pierde tu trabajo** | Si se cierra de golpe a mitad, al volver a abrirla recupera la grabación. |
-| 🫥 **Se quita de en medio** | La barra flotante no sale en el vídeo ni le quita el foco a lo que estás enseñando. |
-| 🎙️ **Pensada para tu voz** | Medidores en vivo, reducción de ruido, y voz y sistema en pistas separadas para editar después. |
+| **Arranque y guardado** | Sin cuenta atrás, empieza a grabar en 0,3 s. Al terminar, guarda el MP4 en 0,4 s y no hay que convertirlo. |
+| **Consumo** | La gráfica codifica el vídeo. Grabar a 1080p y 30 fps gasta en torno al 7 % de *un solo núcleo*. |
+| **Recuperación** | Si se cierra de golpe a mitad, al volver a abrirla recupera la grabación. |
+| **Barra flotante** | No sale en el vídeo ni le quita el foco a lo que estás enseñando. |
+| **Sonido** | Tiene medidores en vivo y reducción de ruido. Puede guardar la voz y el sonido del sistema en pistas separadas para editarlas después. |
 
 ## Tres pasos
 
-**1. Elige** pantalla, ventana o área. El recuadro se dibuja con precisión de píxel, y con <kbd>Mayús</kbd> queda en 16:9.
+**1. Elige** pantalla, ventana o área. El recuadro se ajusta píxel a píxel. Con <kbd>Mayús</kbd> queda en 16:9.
 
 ![Selector de área con medidas, tiradores y botones](docs/img/area.png)
 
-**2. Graba.** Una barra discreta te dice que todo va bien: tiempo, nivel de tu voz, silencio, pausa y fin.
+**2. Graba.** La barra flotante muestra el tiempo y el nivel de tu voz, y tiene botones para silenciar, pausar y finalizar.
 
 ![La barra flotante en la cuenta atrás, grabando, en pausa y guardando](docs/img/barra.png)
 
@@ -54,11 +54,11 @@ Funcionan desde cualquier aplicación y se cambian en *Ajustes → Atajos*.
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>M</kbd> | Silenciar el micrófono |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> | Mostrar u ocultar la barra |
 
-## Los ajustes que importan, explicados
+## Ajustes
 
 ![Ajustes de vídeo, audio y general, en tema claro y oscuro](docs/img/ajustes.png)
 
-- **Vídeo:** de 720p a la resolución original, 30 o 60 fps, en H.264 (se abre en todas partes) o HEVC (ocupa menos).
+- **Vídeo:** de 720p a la resolución original, 30 o 60 fps, en H.264 (el más compatible) o HEVC (ocupa menos).
 - **Audio:** elige micrófono y salida, ajusta cada volumen y activa la reducción de ruido.
 - **Aspecto:** tema claro, oscuro o el de Windows.
 
@@ -73,7 +73,7 @@ Descarga **`SimpleRec-1.0.0-instalador.exe`** de la [última versión](../../rel
 
 **Requisitos:** Windows 11, o Windows 10 versión 2004 o posterior, de 64 bits. HEVC necesita una gráfica que lo admita.
 
-## Medido, no prometido
+## Mediciones
 
 Medidas propias en Windows 11 con una NVIDIA GTX 1650 y una pantalla de 1080p a 60 Hz:
 
@@ -99,11 +99,11 @@ flowchart LR
     A --> F
 ```
 
-- **`crates/engine`**: captura, audio, codificación y recuperación. No sabe nada de la interfaz.
+- **`crates/engine`**: captura, audio, codificación y recuperación. No depende de la interfaz.
 - **`crates/app`**: ventana, barra, selector de área, atajos y bandeja, con [Slint](https://slint.dev).
-- **`herramientas`**: pruebas que manejan la aplicación de verdad y examinan los vídeos que deja.
+- **`herramientas`**: pruebas que manejan la aplicación real y comprueban los vídeos que genera.
 
-La captura, el audio y la codificación van en hilos propios para que la interfaz siga fluida. El reparto está en [docs/CONTRATO.md](docs/CONTRATO.md).
+La captura, el audio y la codificación van en hilos propios para no bloquear la interfaz. El reparto está en [docs/CONTRATO.md](docs/CONTRATO.md).
 
 ### Compilar
 
@@ -118,6 +118,6 @@ python herramientas\e2e.py target\release\simplerec.exe    # recorrido completo
 
 ## Créditos y licencia
 
-El motor de grabación parte de [**Tinycorder**](https://github.com/25Dark25/Tinycorder), de Darkk, con licencia MIT: gracias por una base excelente. La interfaz está hecha con [Slint](https://slint.dev).
+El motor de grabación parte de [**Tinycorder**](https://github.com/25Dark25/Tinycorder), de Darkk, con licencia MIT. Gracias por compartirlo. La interfaz está hecha con [Slint](https://slint.dev).
 
 SimpleRec se publica con [licencia MIT](LICENSE). Las licencias de las bibliotecas incluidas están en [docs/LICENCIAS-TERCEROS.txt](docs/LICENCIAS-TERCEROS.txt).
