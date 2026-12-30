@@ -1,0 +1,18 @@
+export component Bandeja inherits SystemTrayIcon {
+    in property <bool> grabando;
+    in property <bool> pausada;
+    in property <string> tiempo;
+    callback mostrar(); callback grabar(); callback pausar(); callback finalizar(); callback salir(); callback barra();
+    icon: root.grabando ? @image-url("../assets/bandeja-grabando.png") : @image-url("../assets/bandeja.png");
+    tooltip: root.pausada ? "SimpleRec · en pausa" : root.grabando ? "SimpleRec · grabando" : "SimpleRec";
+    clicked => { if (root.grabando) { root.barra(); } else { root.mostrar(); } }
+    Menu {
+        MenuItem { title: "Abrir SimpleRec"; enabled: !root.grabando; activated => { root.mostrar(); } }
+        MenuItem { title: "Grabar"; enabled: !root.grabando; activated => { root.grabar(); } }
+        MenuItem { title: root.pausada ? "Reanudar" : "Pausar"; enabled: root.grabando; activated => { root.pausar(); } }
+        MenuItem { title: "Finalizar grabación"; enabled: root.grabando; activated => { root.finalizar(); } }
+        MenuItem { title: "Mostrar u ocultar la barra"; enabled: root.grabando; activated => { root.barra(); } }
+        MenuSeparator { }
+        MenuItem { title: "Salir"; activated => { root.salir(); } }
+    }
+}

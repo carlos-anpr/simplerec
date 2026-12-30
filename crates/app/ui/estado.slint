@@ -1,0 +1,114 @@
+// Contrato entre la interfaz (.slint) y Rust.
+export enum Vista { inicio, ajustes, fin }
+export enum Fase { reposo, preparando, cuenta-atras, grabando, pausada, guardando }
+export enum TipoFuente { pantalla, ventana, area }
+export enum SeccionAjustes { video, audio, atajos, general }
+
+export struct Fuente { nombre: string, detalle: string, miniatura: image, con-miniatura: bool }
+export struct Atajo { accion: string, teclas: string, error: string }
+export struct Resultado {
+    nombre: string, carpeta: string, duracion: string, tamano: string, video: string,
+    miniatura: image, con-miniatura: bool, aviso: string,
+}
+
+// Lo que está pasando. Lo escribe Rust.
+export global Estado {
+    in-out property <Vista> vista: Vista.inicio;
+    in property <Fase> fase: Fase.reposo;
+    in property <string> tiempo: "00:00";           // "MM:SS" o "H:MM:SS"
+    in property <int> cuenta: 3;
+    in property <float> nivel-mic: 0;               // 0..1, ya en escala perceptual
+    in property <float> nivel-sistema: 0;
+    in property <bool> mic-silenciado: false;
+    in property <string> error-mic: "";
+    in property <string> error-sistema: "";
+    in property <string> aviso: "";                 // mensaje breve; "" = nada
+    in property <bool> aviso-es-error: false;
+    in property <string> espacio: "";               // "Caben unas 14 h"
+    in property <string> resumen-video: "";         // "1080p · 30 fps · Alta"
+    in property <Resultado> resultado;
+    in property <bool> tema-oscuro: true;
+}
+
+// Qué se graba.
+export global Fuentes {
+    in-out property <TipoFuente> tipo: TipoFuente.pantalla;
+    in property <[Fuente]> pantallas: [];
+    in property <[Fuente]> ventanas: [];
+    in-out property <int> pantalla: 0;              // -1 = ninguna
+    in-out property <int> ventana: -1;
+    in property <string> area: "";                  // "1280 × 720"; "" = sin elegir
+    in property <image> area-miniatura;
+    in property <bool> cargando: false;
+    callback elegir-tipo(TipoFuente);
+    callback elegir-pantalla(int);
+    callback elegir-ventana(int);
+    callback dibujar-area();
+    callback refrescar();
+}
+
+// Ajustes. La interfaz los escribe y llama a `cambiado()`.
+export global Ajustes {
+    in-out property <SeccionAjustes> seccion: SeccionAjustes.video;
+    in-out property <int> resolucion: 0;            // 0 original, 1 1440p, 2 1080p, 3 720p
+    in-out property <int> fps: 30;                  // 30 | 60
+    in-out property <int> calidad: 1;               // 0 media, 1 alta, 2 máxima
+    in-out property <int> codec: 0;                 // 0 H.264, 1 HEVC
+    in-out property <bool> hardware: true;
+    in property <bool> hevc-disponible: false;
+    in property <string> codificador: "";
+    in-out property <bool> cursor: true;
+    in-out property <int> cuenta-atras: 3;          // 0 | 3 | 5
+    in-out property <bool> mic: true;
+    in-out property <bool> sistema: true;
+    in-out property <float> volumen-mic: 1;         // 0..2
+    in-out property <float> volumen-sistema: 1;
+    in-out property <bool> reducir-ruido: false;
+    in-out property <bool> pistas-separadas: false;
+    in property <[string]> microfonos: [];          // el 0 es "Predeterminado"
+    in-out property <int> microfono: 0;
+    in property <[string]> salidas: [];
+    in-out property <int> salida: 0;
+    in property <string> carpeta: "";
+    in-out property <int> tema: 0;                  // 0 sistema, 1 claro, 2 oscuro
+    in-out property <bool> mostrar-barra: true;
+    in property <[Atajo]> atajos: [];
+    in property <int> atajo-escuchando: -1;         // fila que espera una combinación
+    callback cambiado();
+    callback elegir-carpeta();
+    callback abrir-carpeta();
+    callback escuchar-atajo(int);                   // -1 cancela
+    callback tecla-atajo(string, bool, bool, bool, bool); // texto, ctrl, alt, mayús, win
+    callback borrar-atajo(int);
+    callback restaurar-atajos();
+}
+
+export global Acciones {
+    callback grabar();                              // también cancela la cuenta atrás
+    callback pausar();                              // alterna
+    callback finalizar();
+    callback silenciar();                           // alterna
+    callback ocultar-barra();
+    callback arrastrar();                           // mover la ventana que lo llama (al pulsar)
+    callback arrastrar-barra();
+    callback minimizar();
+    callback cerrar();
+    callback abrir-video();
+    callback mostrar-en-carpeta();
+    callback copiar-video();                        // al portapapeles, como archivo
+    callback renombrar(string);
+    callback descartar();                           // a la papelera; la interfaz ya pidió confirmación
+    callback nueva();                               // volver a inicio
+    callback cerrar-aviso();
+}
+
+// Capa para dibujar el área, a tamaño del monitor.
+export global Area {
+    in property <string> pista: "Arrastra para elegir el área";
+    in-out property <bool> hay: false;
+    in-out property <length> px; in-out property <length> py;
+    in-out property <length> ancho; in-out property <length> alto;
+    in property <float> escala: 1;                  // píxeles físicos por píxel lógico
+    callback aceptar();
+    callback cancelar();
+}

@@ -1,0 +1,686 @@
+// Vista de ajustes: Vídeo, Audio, Atajos y General.
+import { Estado, Ajustes, Vista, SeccionAjustes } from "estado.slint";
+import { Tema } from "tema.slint";
+import { Boton, BotonIcono, Interruptor, Segmentos, Deslizador, Desplegable } from "componentes.slint";
+
+component FilaInterruptor inherits Rectangle {
+    in property <string> titulo;
+    in property <string> descripcion;
+    in property <string> insignia: "";
+    in-out property <bool> activo: false;
+    in property <bool> habilitado: true;
+    callback cambiado(bool);
+
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 12px;
+        padding-top: 6px;
+        padding-bottom: 6px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 2px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Text {
+                    horizontal-stretch: 0;
+                    text: titulo;
+                    color: habilitado ? Tema.texto : Tema.texto-desactivado;
+                    font-size: 13.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                if insignia != "" : Rectangle {
+                    horizontal-stretch: 0;
+                    width: self.preferred-width;
+                    height: 18px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 4px;
+                    background: Tema.superficie-sutil;
+                    HorizontalLayout {
+                        padding-left: 6px;
+                        padding-right: 6px;
+                        Text {
+                            text: insignia;
+                            color: Tema.texto-secundario;
+                            font-size: 10.5px;
+                            font-weight: 500;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: descripcion;
+                color: Tema.texto-secundario;
+                font-size: 12px;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            Interruptor {
+                activo <=> root.activo;
+                habilitado: root.habilitado;
+                etiqueta: titulo;
+                cambiado(v) => { root.cambiado(v); }
+            }
+        }
+    }
+}
+
+component BloqueOpcion inherits VerticalLayout {
+    in property <string> titulo;
+    in property <string> descripcion;
+    in property <string> valor-derecha: "";
+    spacing: 6px;
+
+    HorizontalLayout {
+        alignment: space-between;
+        Text {
+            text: titulo;
+            color: Tema.texto;
+            font-size: 13.5px;
+            font-weight: 500;
+            vertical-alignment: center;
+        }
+        if valor-derecha != "" : Text {
+            text: valor-derecha;
+            color: Tema.texto-secundario;
+            font-size: 12px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+
+    @children
+
+    if descripcion != "" : Text {
+        text: descripcion;
+        color: Tema.texto-secundario;
+        font-size: 12px;
+        wrap: word-wrap;
+    }
+}
+
+component Separador inherits Rectangle {
+    height: 1px;
+    background: Tema.borde;
+}
+
+export component VistaAjustes inherits Rectangle {
+    background: Tema.fondo;
+
+    // Captura global de teclas cuando estamos escuchando un atajo
+    captura-atajo := FocusScope {
+        width: 0px;
+        height: 0px;
+        key-pressed(ev) => {
+            if Ajustes.atajo-escuchando >= 0 {
+                if ev.text == Key.Escape {
+                    Ajustes.escuchar-atajo(-1);
+                    return accept;
+                }
+                Ajustes.tecla-atajo(
+                    ev.text,
+                    ev.modifiers.control,
+                    ev.modifiers.alt,
+                    ev.modifiers.shift,
+                    ev.modifiers.meta
+                );
+                return accept;
+            }
+            reject
+        }
+    }
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 4px;
+        padding-bottom: 16px;
+        spacing: 12px;
+
+        // Cabecera de Ajustes
+        HorizontalLayout {
+            height: 36px;
+            spacing: 8px;
+
+            BotonIcono {
+                icono: @image-url("iconos/volver.svg");
+                etiqueta: "Volver a inicio";
+                tamano: 32px;
+                tamano-icono: 16px;
+                y: (parent.height - self.height) / 2;
+                pulsado => {
+                    if Ajustes.atajo-escuchando >= 0 {
+                        Ajustes.escuchar-atajo(-1);
+                    }
+                    Estado.vista = Vista.inicio;
+                }
+            }
+
+            Text {
+                text: "Ajustes";
+                color: Tema.texto;
+                font-size: 16px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        // Selector de sección
+        Segmentos {
+            etiqueta: "Sección de ajustes";
+            opciones: ["Vídeo", "Audio", "Atajos", "General"];
+            alto: 34px;
+            indice: Ajustes.seccion == SeccionAjustes.video ? 0
+                : Ajustes.seccion == SeccionAjustes.audio ? 1
+                : Ajustes.seccion == SeccionAjustes.atajos ? 2 : 3;
+            elegido(i) => {
+                if Ajustes.atajo-escuchando >= 0 {
+                    Ajustes.escuchar-atajo(-1);
+                }
+                if i == 0 { Ajustes.seccion = SeccionAjustes.video; }
+                else if i == 1 { Ajustes.seccion = SeccionAjustes.audio; }
+                else if i == 2 { Ajustes.seccion = SeccionAjustes.atajos; }
+                else { Ajustes.seccion = SeccionAjustes.general; }
+            }
+        }
+
+        // Contenido desplazable
+        Flickable {
+            vertical-stretch: 1;
+            content-width: self.width;
+            content-height: contenido.preferred-height;
+
+            contenido := VerticalLayout {
+                width: parent.width;
+                padding-top: 4px;
+                padding-bottom: 16px;
+                spacing: 14px;
+
+                // ===== VÍDEO =====
+                if Ajustes.seccion == SeccionAjustes.video : VerticalLayout {
+                    spacing: 14px;
+
+                    BloqueOpcion {
+                        titulo: "Resolución";
+                        descripcion: "Bajar la resolución reduce el tamaño del archivo si grabas en un monitor grande.";
+                        Segmentos {
+                            etiqueta: "Resolución de vídeo";
+                            opciones: ["Original", "1440p", "1080p", "720p"];
+                            alto: 32px;
+                            indice: Ajustes.resolucion;
+                            elegido(i) => {
+                                Ajustes.resolucion = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Fotogramas por segundo";
+                        descripcion: "60 fps suaviza animaciones rápidas; 30 fps resulta ligero para tutoriales de código o interfaz.";
+                        Segmentos {
+                            etiqueta: "Fotogramas por segundo";
+                            opciones: ["30 fps", "60 fps"];
+                            alto: 32px;
+                            indice: Ajustes.fps == 60 ? 1 : 0;
+                            elegido(i) => {
+                                Ajustes.fps = i == 1 ? 60 : 30;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Calidad";
+                        descripcion: "Más nitidez en texto pequeño y detalles finos a cambio de un archivo algo mayor.";
+                        Segmentos {
+                            etiqueta: "Calidad de vídeo";
+                            opciones: ["Media", "Alta", "Máxima"];
+                            alto: 32px;
+                            indice: Ajustes.calidad;
+                            elegido(i) => {
+                                Ajustes.calidad = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Códec";
+                        descripcion: Ajustes.hevc-disponible
+                            ? "HEVC ahorra espacio manteniendo detalle; H.264 se abre en cualquier dispositivo."
+                            : "H.264 se abre en cualquier dispositivo. Tu equipo no admite HEVC.";
+                        Segmentos {
+                            etiqueta: "Códec de vídeo";
+                            opciones: ["H.264", "HEVC"];
+                            deshabilitados: [false, !Ajustes.hevc-disponible];
+                            alto: 32px;
+                            indice: Ajustes.codec;
+                            elegido(i) => {
+                                Ajustes.codec = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    Separador { }
+
+                    FilaInterruptor {
+                        titulo: "Aceleración por hardware";
+                        insignia: Ajustes.codificador;
+                        descripcion: "Usa la gráfica para grabar sin sobrecargar el procesador.";
+                        activo <=> Ajustes.hardware;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    FilaInterruptor {
+                        titulo: "Mostrar cursor";
+                        descripcion: "Deja el puntero visible para que se siga dónde haces clic.";
+                        activo <=> Ajustes.cursor;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    Separador { }
+
+                    BloqueOpcion {
+                        titulo: "Cuenta atrás";
+                        descripcion: "Te da unos segundos para preparar la pantalla antes de empezar.";
+                        Segmentos {
+                            etiqueta: "Duración de la cuenta atrás";
+                            opciones: ["Sin pausa", "3 s", "5 s"];
+                            alto: 32px;
+                            indice: Ajustes.cuenta-atras == 0 ? 0 : Ajustes.cuenta-atras == 5 ? 2 : 1;
+                            elegido(i) => {
+                                Ajustes.cuenta-atras = i == 0 ? 0 : i == 2 ? 5 : 3;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+                }
+
+                // ===== AUDIO =====
+                if Ajustes.seccion == SeccionAjustes.audio : VerticalLayout {
+                    spacing: 14px;
+
+                    FilaInterruptor {
+                        titulo: "Grabar micrófono";
+                        descripcion: "Incluye tu voz narrando el tutorial.";
+                        activo <=> Ajustes.mic;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Dispositivo de entrada";
+                        descripcion: "Elige el micrófono que usarás para hablar.";
+                        Desplegable {
+                            etiqueta: "Micrófono";
+                            opciones: Ajustes.microfonos;
+                            indice: Ajustes.microfono;
+                            habilitado: Ajustes.mic && Ajustes.microfonos.length > 0;
+                            elegido(i) => {
+                                Ajustes.microfono = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Volumen del micrófono";
+                        valor-derecha: round(Ajustes.volumen-mic * 100) + " %";
+                        descripcion: "Sube o baja tu voz si suena floja o demasiado alta.";
+                        Deslizador {
+                            etiqueta: "Volumen del micrófono";
+                            valor <=> Ajustes.volumen-mic;
+                            minimo: 0.0;
+                            maximo: 2.0;
+                            habilitado: Ajustes.mic;
+                            cambiado(_) => { Ajustes.cambiado(); }
+                        }
+                    }
+
+                    FilaInterruptor {
+                        titulo: "Reducir ruido de fondo";
+                        descripcion: "Atenúa ventiladores, zumbidos y golpes suaves de teclado.";
+                        activo <=> Ajustes.reducir-ruido;
+                        habilitado: Ajustes.mic;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    Separador { }
+
+                    FilaInterruptor {
+                        titulo: "Grabar audio del sistema";
+                        descripcion: "Captura el sonido de las aplicaciones y avisos que enseñes.";
+                        activo <=> Ajustes.sistema;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Salida a capturar";
+                        descripcion: "Dispositivo por el que escuchas el audio del equipo.";
+                        Desplegable {
+                            etiqueta: "Salida de audio";
+                            opciones: Ajustes.salidas;
+                            indice: Ajustes.salida;
+                            habilitado: Ajustes.sistema && Ajustes.salidas.length > 0;
+                            elegido(i) => {
+                                Ajustes.salida = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    BloqueOpcion {
+                        titulo: "Volumen del sistema";
+                        valor-derecha: round(Ajustes.volumen-sistema * 100) + " %";
+                        descripcion: "Equilibra el sonido del equipo para que no tape tu explicación.";
+                        Deslizador {
+                            etiqueta: "Volumen del sistema";
+                            valor <=> Ajustes.volumen-sistema;
+                            minimo: 0.0;
+                            maximo: 2.0;
+                            habilitado: Ajustes.sistema;
+                            cambiado(_) => { Ajustes.cambiado(); }
+                        }
+                    }
+
+                    Separador { }
+
+                    FilaInterruptor {
+                        titulo: "Pistas de audio separadas";
+                        descripcion: "Guarda voz y sistema en pistas independientes para ajustarlas luego en un editor.";
+                        activo <=> Ajustes.pistas-separadas;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+                }
+
+                // ===== ATAJOS =====
+                if Ajustes.seccion == SeccionAjustes.atajos : VerticalLayout {
+                    spacing: 10px;
+
+                    Text {
+                        text: "Pulsa una fila y presiona la nueva combinación. Pulsa Esc para cancelar.";
+                        color: Tema.texto-secundario;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    for a[i] in Ajustes.atajos : VerticalLayout {
+                        spacing: 4px;
+
+                        FocusScope {
+                            height: 44px;
+                            accessible-role: button;
+                            accessible-label: a.accion + ", " + (i == Ajustes.atajo-escuchando ? "Pulsa la combinación" : a.teclas != "" ? a.teclas : "Sin asignar");
+                            accessible-action-default => {
+                                if Ajustes.atajo-escuchando == i {
+                                    Ajustes.escuchar-atajo(-1);
+                                } else {
+                                    Ajustes.escuchar-atajo(i);
+                                    captura-atajo.focus();
+                                }
+                            }
+
+                            key-pressed(ev) => {
+                                if Ajustes.atajo-escuchando == i {
+                                    if ev.text == Key.Escape {
+                                        Ajustes.escuchar-atajo(-1);
+                                        return accept;
+                                    }
+                                    Ajustes.tecla-atajo(
+                                        ev.text,
+                                        ev.modifiers.control,
+                                        ev.modifiers.alt,
+                                        ev.modifiers.shift,
+                                        ev.modifiers.meta
+                                    );
+                                    return accept;
+                                }
+                                if ev.text == Key.Return || ev.text == " " {
+                                    Ajustes.escuchar-atajo(i);
+                                    captura-atajo.focus();
+                                    return accept;
+                                }
+                                reject
+                            }
+
+                            ta-atajo := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if Ajustes.atajo-escuchando == i {
+                                        Ajustes.escuchar-atajo(-1);
+                                    } else {
+                                        Ajustes.escuchar-atajo(i);
+                                        captura-atajo.focus();
+                                    }
+                                }
+                            }
+
+                                Rectangle {
+                                width: 100%;
+                                height: 100%;
+                                border-radius: Tema.radio-md;
+                                background: i == Ajustes.atajo-escuchando ? Tema.seleccion-fondo
+                                    : a.error != "" ? Tema.error-fondo
+                                    : ta-atajo.has-hover ? Tema.superficie-hover
+                                    : Tema.superficie;
+                                border-width: 1px;
+                                border-color: i == Ajustes.atajo-escuchando ? Tema.seleccion-borde
+                                    : a.error != "" ? Tema.error-borde
+                                    : parent.has-focus ? Tema.foco
+                                    : Tema.borde;
+
+                                HorizontalLayout {
+                                    padding-left: 12px;
+                                    padding-right: 8px;
+                                    spacing: 8px;
+
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: a.accion;
+                                        color: Tema.texto;
+                                        font-size: 13px;
+                                        font-weight: 500;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+
+                                    Rectangle {
+                                        height: 26px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: Tema.radio-sm;
+                                        background: i == Ajustes.atajo-escuchando ? Tema.contraste : Tema.superficie-sutil;
+                                        border-width: 1px;
+                                        border-color: i == Ajustes.atajo-escuchando ? Tema.contraste : Tema.borde;
+
+                                        HorizontalLayout {
+                                            padding-left: 8px;
+                                            padding-right: 8px;
+                                            Text {
+                                                text: i == Ajustes.atajo-escuchando ? "Pulsa la combinación…"
+                                                    : a.teclas != "" ? a.teclas : "Sin asignar";
+                                                color: i == Ajustes.atajo-escuchando ? Tema.texto-sobre-contraste
+                                                    : a.teclas != "" ? Tema.texto : Tema.texto-tenue;
+                                                font-size: 12px;
+                                                font-weight: 500;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+                                    }
+
+                                    if a.teclas != "" && i != Ajustes.atajo-escuchando : BotonIcono {
+                                        icono: @image-url("iconos/cerrar.svg");
+                                        etiqueta: "Quitar atajo de " + a.accion;
+                                        tamano: 26px;
+                                        tamano-icono: 13px;
+                                        y: (parent.height - self.height) / 2;
+                                        pulsado => { Ajustes.borrar-atajo(i); }
+                                    }
+                                }
+                            }
+                        }
+
+                        if a.error != "" : HorizontalLayout {
+                            spacing: 6px;
+                            padding-left: 2px;
+                            Image {
+                                width: 14px;
+                                height: 14px;
+                                y: 1px;
+                                source: @image-url("iconos/aviso.svg");
+                                colorize: Tema.error;
+                            }
+                            Text {
+                                horizontal-stretch: 1;
+                                text: a.error;
+                                color: Tema.error;
+                                font-size: 11.5px;
+                                font-weight: 500;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        padding-top: 6px;
+                        alignment: start;
+                        Boton {
+                            texto: "Restaurar predeterminados";
+                            variante: "fantasma";
+                            alto: 32px;
+                            pulsado => { Ajustes.restaurar-atajos(); }
+                        }
+                    }
+                }
+
+                // ===== GENERAL =====
+                if Ajustes.seccion == SeccionAjustes.general : VerticalLayout {
+                    spacing: 14px;
+
+                    BloqueOpcion {
+                        titulo: "Carpeta de grabaciones";
+                        descripcion: "Todos los vídeos se guardan aquí con fecha y hora para encontrarlos al momento.";
+
+                        Rectangle {
+                            height: 36px;
+                            border-radius: Tema.radio-md;
+                            background: Tema.superficie;
+                            border-width: 1px;
+                            border-color: Tema.borde;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+
+                                Image {
+                                    width: 15px;
+                                    height: 15px;
+                                    y: (parent.height - self.height) / 2;
+                                    source: @image-url("iconos/carpeta.svg");
+                                    colorize: Tema.texto-secundario;
+                                }
+
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: Ajustes.carpeta != "" ? Ajustes.carpeta : "Sin carpeta configurada";
+                                    color: Tema.texto;
+                                    font-size: 12.5px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Boton {
+                                horizontal-stretch: 1;
+                                texto: "Cambiar carpeta";
+                                alto: 34px;
+                                pulsado => { Ajustes.elegir-carpeta(); }
+                            }
+                            Boton {
+                                texto: "Abrir";
+                                variante: "fantasma";
+                                alto: 34px;
+                                pulsado => { Ajustes.abrir-carpeta(); }
+                            }
+                        }
+                    }
+
+                    Separador { }
+
+                    BloqueOpcion {
+                        titulo: "Tema";
+                        descripcion: "Sigue la apariencia de Windows o fija el contraste que prefieras.";
+                        Segmentos {
+                            etiqueta: "Tema visual";
+                            opciones: ["Sistema", "Claro", "Oscuro"];
+                            alto: 32px;
+                            indice: Ajustes.tema;
+                            elegido(i) => {
+                                Ajustes.tema = i;
+                                Ajustes.cambiado();
+                            }
+                        }
+                    }
+
+                    Separador { }
+
+                    FilaInterruptor {
+                        titulo: "Mostrar barra flotante al grabar";
+                        descripcion: "Te permite pausar, silenciar o parar sin perder el hilo de lo que enseñas.";
+                        activo <=> Ajustes.mostrar-barra;
+                        cambiado(_) => { Ajustes.cambiado(); }
+                    }
+
+                    Separador { }
+
+                    // Atribución discreta a Slint
+                    HorizontalLayout {
+                        padding-top: 4px;
+                        alignment: center;
+
+                        FocusScope {
+                            accessible-role: button;
+                            accessible-label: "SimpleRec 1.0.0 · Hecho con Slint, abrir slint.dev";
+                            accessible-action-default => { Platform.open-url("https://slint.dev"); }
+                            key-pressed(ev) => {
+                                if ev.text == Key.Return || ev.text == " " {
+                                    Platform.open-url("https://slint.dev");
+                                    return accept;
+                                }
+                                reject
+                            }
+
+                            ta-slint := TouchArea {
+                                width: 100%;
+                                height: 100%;
+                                mouse-cursor: pointer;
+                                clicked => { Platform.open-url("https://slint.dev"); }
+                            }
+
+                            Text {
+                                text: "SimpleRec 1.0.0 · Hecho con Slint";
+                                color: (ta-slint.has-hover || parent.has-focus) ? Tema.texto : Tema.texto-tenue;
+                                font-size: 11.5px;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

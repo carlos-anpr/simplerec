@@ -1,0 +1,756 @@
+// Componentes propios de SimpleRec: accesibles, con foco de teclado y sin capas femtovg innecesarias.
+import { Tema } from "tema.slint";
+
+export component Icono inherits Image {
+    in property <length> tamano: 16px;
+    width: tamano;
+    height: tamano;
+    image-fit: contain;
+}
+
+export component BotonIcono inherits FocusScope {
+    in property <image> icono;
+    in property <string> etiqueta;
+    in property <length> tamano: 32px;
+    in property <length> tamano-icono: 16px;
+    in property <length> radio: Tema.radio-sm;
+    in property <bool> habilitado: true;
+    in property <bool> activo: false;
+    in property <string> variante: "neutro"; // neutro | acento | ambar | peligro | cerrar
+    callback pulsado();
+
+    width: tamano;
+    height: tamano;
+    enabled: habilitado;
+    accessible-role: button;
+    accessible-label: etiqueta;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if habilitado { pulsado(); }
+    }
+
+    key-pressed(ev) => {
+        if habilitado && (ev.text == Key.Return || ev.text == " ") {
+            pulsado();
+            return accept;
+        }
+        reject
+    }
+
+    ta := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: habilitado ? pointer : default;
+        clicked => { root.pulsado(); }
+    }
+
+    // Anillo de foco
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: radio + 2px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco;
+    }
+
+    fondo := Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: radio;
+        background: !habilitado ? (variante == "acento" ? Tema.superficie-sutil : transparent)
+            : variante == "acento" ? (ta.pressed ? Tema.acento-boton-pulsado : ta.has-hover ? Tema.acento-boton-hover : Tema.acento-boton)
+            : variante == "ambar" ? (ta.pressed ? Tema.ambar-borde : ta.has-hover ? Tema.ambar-suave : Tema.ambar-suave)
+            : variante == "peligro" ? (ta.pressed ? Tema.error-borde : ta.has-hover ? Tema.error-fondo : transparent)
+            : variante == "cerrar" ? (ta.pressed ? Tema.error-borde : ta.has-hover ? Tema.error-fondo : transparent)
+            : activo ? Tema.seleccion-fondo
+            : ta.pressed ? Tema.superficie-activa
+            : ta.has-hover ? Tema.superficie-hover
+            : transparent;
+        animate background { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        Image {
+            width: tamano-icono;
+            height: tamano-icono;
+            source: icono;
+            image-fit: contain;
+            colorize: !habilitado ? Tema.texto-desactivado
+                : variante == "acento" ? Tema.texto-sobre-acento
+                : variante == "ambar" ? Tema.ambar-texto
+                : variante == "peligro" ? Tema.error
+                : variante == "cerrar" ? (ta.has-hover ? Tema.error : Tema.texto-secundario)
+                : activo ? Tema.texto
+                : ta.has-hover ? Tema.texto
+                : Tema.texto-secundario;
+            animate colorize { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+    }
+}
+
+export component Boton inherits FocusScope {
+    in property <string> texto;
+    in property <string> etiqueta: texto;
+    in property <bool> con-icono: false;
+    in property <bool> con-punto-coral: false;
+    in property <image> icono;
+    in property <string> variante: "secundario"; // primario | contraste | secundario | fantasma | peligro
+    in property <bool> habilitado: true;
+    in property <length> alto: 36px;
+    in property <length> radio: Tema.radio-md;
+    callback pulsado();
+
+    height: alto;
+    vertical-stretch: 0;
+    enabled: habilitado;
+    accessible-role: button;
+    accessible-label: etiqueta;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if habilitado { pulsado(); }
+    }
+
+    key-pressed(ev) => {
+        if habilitado && (ev.text == Key.Return || ev.text == " ") {
+            pulsado();
+            return accept;
+        }
+        reject
+    }
+
+    ta := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: habilitado ? pointer : default;
+        clicked => { root.pulsado(); }
+    }
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: radio + 2px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: radio;
+        border-width: (variante == "secundario" || variante == "peligro") ? 1px : 0px;
+        border-color: !habilitado ? Tema.borde
+            : variante == "peligro" ? Tema.error-borde
+            : ta.has-hover ? Tema.borde-fuerte : Tema.borde;
+        background: !habilitado ? Tema.superficie-sutil
+            : variante == "primario" ? (ta.pressed ? Tema.acento-boton-pulsado : ta.has-hover ? Tema.acento-boton-hover : Tema.acento-boton)
+            : variante == "contraste" ? (ta.pressed ? Tema.contraste-pulsado : ta.has-hover ? Tema.contraste-hover : Tema.contraste)
+            : variante == "peligro" ? (ta.pressed ? Tema.error-borde : ta.has-hover ? Tema.error-fondo : Tema.error-fondo)
+            : variante == "fantasma" ? (ta.pressed ? Tema.superficie-activa : ta.has-hover ? Tema.superficie-hover : transparent)
+            : (ta.pressed ? Tema.superficie-activa : ta.has-hover ? Tema.superficie-hover : Tema.superficie-sutil);
+        animate background { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 14px;
+            spacing: 8px;
+            alignment: center;
+
+            if con-punto-coral : Rectangle {
+                width: 9px;
+                height: 9px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4.5px;
+                background: habilitado ? Tema.acento : Tema.texto-desactivado;
+            }
+
+            if con-icono && !con-punto-coral : Image {
+                width: 16px;
+                height: 16px;
+                source: icono;
+                image-fit: contain;
+                y: (parent.height - self.height) / 2;
+                colorize: !habilitado ? Tema.texto-desactivado
+                    : variante == "primario" ? Tema.texto-sobre-acento
+                    : variante == "contraste" ? Tema.texto-sobre-contraste
+                    : variante == "peligro" ? Tema.error
+                    : Tema.texto;
+            }
+
+            Text {
+                text: texto;
+                color: !habilitado ? Tema.texto-desactivado
+                    : variante == "primario" ? Tema.texto-sobre-acento
+                    : variante == "contraste" ? Tema.texto-sobre-contraste
+                    : variante == "peligro" ? Tema.error
+                    : Tema.texto;
+                font-size: 13px;
+                font-weight: (variante == "primario" || variante == "contraste") ? 600 : 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+    }
+}
+
+export component Interruptor inherits FocusScope {
+    in-out property <bool> activo: false;
+    in property <bool> habilitado: true;
+    in property <string> etiqueta;
+    callback cambiado(bool);
+
+    width: 38px;
+    height: 22px;
+    enabled: habilitado;
+    accessible-role: switch;
+    accessible-label: etiqueta;
+    accessible-checked: activo;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if habilitado {
+            activo = !activo;
+            cambiado(activo);
+        }
+    }
+
+    key-pressed(ev) => {
+        if habilitado && (ev.text == Key.Return || ev.text == " ") {
+            activo = !activo;
+            cambiado(activo);
+            return accept;
+        }
+        reject
+    }
+
+    ta := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: habilitado ? pointer : default;
+        clicked => {
+            activo = !activo;
+            cambiado(activo);
+        }
+    }
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: 13px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 11px;
+        background: !habilitado ? Tema.superficie-sutil
+            : activo ? (ta.has-hover ? Tema.contraste-hover : Tema.contraste)
+            : (ta.has-hover ? Tema.superficie-activa : Tema.borde-fuerte);
+        animate background { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        Rectangle {
+            width: 16px;
+            height: 16px;
+            border-radius: 8px;
+            y: 3px;
+            x: activo ? (parent.width - self.width - 3px) : 3px;
+            background: !habilitado ? Tema.texto-desactivado
+                : activo ? Tema.texto-sobre-contraste
+                : #FFFFFF;
+            animate x { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+    }
+}
+
+export component Segmentos inherits FocusScope {
+    in property <[string]> opciones;
+    in property <[image]> iconos: [];
+    in property <[bool]> deshabilitados: [];
+    in-out property <int> indice: 0;
+    in property <string> etiqueta;
+    in property <length> alto: 36px;
+    in property <bool> habilitado: true;
+    callback elegido(int);
+
+    property <int> total: max(1, opciones.length);
+    property <length> pad: 3px;
+    property <length> ancho-celda: (self.width - pad * 2) / total;
+
+    height: alto;
+    vertical-stretch: 0;
+    enabled: habilitado;
+    accessible-role: tab-list;
+    accessible-label: etiqueta;
+    accessible-enabled: habilitado;
+
+    key-pressed(ev) => {
+        if !habilitado { return reject; }
+        if ev.text == Key.RightArrow {
+            if indice + 1 < opciones.length && !(indice + 1 < deshabilitados.length && deshabilitados[indice + 1]) {
+                indice = indice + 1;
+                elegido(indice);
+            }
+            return accept;
+        }
+        if ev.text == Key.LeftArrow {
+            if indice > 0 && !(indice - 1 < deshabilitados.length && deshabilitados[indice - 1]) {
+                indice = indice - 1;
+                elegido(indice);
+            }
+            return accept;
+        }
+        reject
+    }
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: Tema.radio-md + 2px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Tema.radio-md;
+        background: Tema.superficie-sutil;
+        border-width: 1px;
+        border-color: Tema.borde;
+
+        // Indicador deslizante
+        Rectangle {
+            x: pad + clamp(indice, 0, total - 1) * ancho-celda;
+            y: pad;
+            width: ancho-celda;
+            height: parent.height - pad * 2;
+            border-radius: Tema.radio-sm + 1px;
+            background: Tema.superficie-elevada;
+            border-width: 1px;
+            border-color: Tema.borde-fuerte;
+            animate x { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+
+        HorizontalLayout {
+            x: 0px;
+            y: 0px;
+            width: 100%;
+            height: 100%;
+            padding: pad;
+            spacing: 0px;
+
+            for texto[i] in opciones : ta-seg := TouchArea {
+                property <bool> deshab: !habilitado || (i < deshabilitados.length && deshabilitados[i]);
+                property <bool> sel: i == indice;
+                width: ancho-celda;
+                enabled: !deshab;
+                mouse-cursor: deshab ? default : pointer;
+                accessible-role: tab;
+                accessible-label: texto;
+                accessible-checked: sel;
+                accessible-enabled: !deshab;
+                accessible-action-default => {
+                    if !deshab && indice != i {
+                        indice = i;
+                        elegido(i);
+                    }
+                }
+                clicked => {
+                    if !deshab && indice != i {
+                        indice = i;
+                        elegido(i);
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: center;
+
+                    if i < iconos.length : Image {
+                        width: 15px;
+                        height: 15px;
+                        source: iconos[i];
+                        image-fit: contain;
+                        y: (parent.height - self.height) / 2;
+                        colorize: deshab ? Tema.texto-desactivado
+                            : sel ? Tema.texto
+                            : ta-seg.has-hover ? Tema.texto
+                            : Tema.texto-secundario;
+                        animate colorize { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+                    }
+
+                    Text {
+                        text: texto;
+                        font-size: 13px;
+                        font-weight: sel ? 600 : 500;
+                        color: deshab ? Tema.texto-desactivado
+                            : sel ? Tema.texto
+                            : ta-seg.has-hover ? Tema.texto
+                            : Tema.texto-secundario;
+                        vertical-alignment: center;
+                        animate color { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component Deslizador inherits FocusScope {
+    in-out property <float> valor: 1.0;
+    in property <float> minimo: 0.0;
+    in property <float> maximo: 2.0;
+    in property <float> paso: 0.1;
+    in property <bool> habilitado: true;
+    in property <string> etiqueta;
+    callback cambiado(float);
+
+    property <float> proporcion: clamp((valor - minimo) / max(0.0001, maximo - minimo), 0.0, 1.0);
+
+    height: 24px;
+    enabled: habilitado;
+    accessible-role: slider;
+    accessible-label: etiqueta;
+    accessible-value-minimum: minimo;
+    accessible-value-maximum: maximo;
+    accessible-value: round(valor * 100) + "%";
+    accessible-enabled: habilitado;
+    accessible-action-increment => {
+        if habilitado {
+            valor = clamp(round((valor + paso) * 20) / 20, minimo, maximo);
+            cambiado(valor);
+        }
+    }
+    accessible-action-decrement => {
+        if habilitado {
+            valor = clamp(round((valor - paso) * 20) / 20, minimo, maximo);
+            cambiado(valor);
+        }
+    }
+
+    function actualizar-por-x(mx: length) {
+        if !habilitado || root.width <= 16px { return; }
+        let p = clamp((mx - 8px) / (root.width - 16px), 0.0, 1.0);
+        let nuevo = minimo + p * (maximo - minimo);
+        valor = round(nuevo * 20) / 20;
+        cambiado(valor);
+    }
+
+    key-pressed(ev) => {
+        if !habilitado { return reject; }
+        if ev.text == Key.RightArrow || ev.text == Key.UpArrow {
+            valor = clamp(round((valor + paso) * 20) / 20, minimo, maximo);
+            cambiado(valor);
+            return accept;
+        }
+        if ev.text == Key.LeftArrow || ev.text == Key.DownArrow {
+            valor = clamp(round((valor - paso) * 20) / 20, minimo, maximo);
+            cambiado(valor);
+            return accept;
+        }
+        reject
+    }
+
+    ta := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: habilitado ? pointer : default;
+        pointer-event(ev) => {
+            if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                actualizar-por-x(self.mouse-x);
+            }
+        }
+        moved => {
+            if self.pressed {
+                actualizar-por-x(self.mouse-x);
+            }
+        }
+    }
+
+    // Pista
+    Rectangle {
+        x: 8px;
+        y: (parent.height - 4px) / 2;
+        width: parent.width - 16px;
+        height: 4px;
+        border-radius: 2px;
+        background: Tema.borde-fuerte;
+
+        // Relleno activo neutro de contraste
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * proporcion;
+            height: 100%;
+            border-radius: 2px;
+            background: habilitado ? Tema.contraste : Tema.texto-desactivado;
+        }
+    }
+
+    // Tirador
+    Rectangle {
+        width: 16px;
+        height: 16px;
+        border-radius: 8px;
+        y: (parent.height - self.height) / 2;
+        x: (parent.width - self.width) * proporcion;
+        background: Tema.superficie-elevada;
+        border-width: root.has-focus ? 2px : 1.5px;
+        border-color: root.has-focus ? Tema.foco : habilitado ? Tema.contraste : Tema.borde-fuerte;
+    }
+}
+
+export component Desplegable inherits FocusScope {
+    in property <[string]> opciones;
+    in-out property <int> indice: 0;
+    in property <bool> habilitado: true;
+    in property <string> etiqueta;
+    callback elegido(int);
+
+    property <string> texto-actual: (indice >= 0 && indice < opciones.length) ? opciones[indice] : "—";
+
+    height: 36px;
+    enabled: habilitado;
+    accessible-role: combobox;
+    accessible-label: etiqueta;
+    accessible-value: texto-actual;
+    accessible-enabled: habilitado;
+    accessible-action-default => {
+        if habilitado { menu.show(); }
+    }
+
+    key-pressed(ev) => {
+        if !habilitado { return reject; }
+        if ev.text == Key.Return || ev.text == " " || ev.text == Key.DownArrow {
+            menu.show();
+            return accept;
+        }
+        reject
+    }
+
+    ta := TouchArea {
+        enabled: habilitado;
+        mouse-cursor: habilitado ? pointer : default;
+        clicked => { menu.show(); }
+    }
+
+    Rectangle {
+        x: -2px;
+        y: -2px;
+        width: parent.width + 4px;
+        height: parent.height + 4px;
+        border-radius: Tema.radio-md + 2px;
+        border-width: root.has-focus ? 2px : 0px;
+        border-color: Tema.foco;
+    }
+
+    Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: Tema.radio-md;
+        background: !habilitado ? Tema.superficie-sutil
+            : ta.pressed ? Tema.superficie-activa
+            : ta.has-hover ? Tema.superficie-hover
+            : Tema.superficie;
+        border-width: 1px;
+        border-color: ta.has-hover && habilitado ? Tema.borde-fuerte : Tema.borde;
+        animate background { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 10px;
+            spacing: 8px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: texto-actual;
+                color: habilitado ? Tema.texto : Tema.texto-desactivado;
+                font-size: 13px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            Image {
+                width: 14px;
+                height: 14px;
+                y: (parent.height - self.height) / 2;
+                source: @image-url("iconos/chevron-abajo.svg");
+                colorize: habilitado ? Tema.texto-secundario : Tema.texto-desactivado;
+            }
+        }
+    }
+
+    menu := PopupWindow {
+        x: 0px;
+        y: root.height + 4px;
+        width: root.width;
+        close-policy: close-on-click-outside;
+
+        Rectangle {
+            width: 100%;
+            border-radius: Tema.radio-md;
+            background: Tema.superficie-elevada;
+            border-width: 1px;
+            border-color: Tema.borde-fuerte;
+
+            VerticalLayout {
+                padding: 4px;
+                spacing: 2px;
+
+                for opcion[i] in opciones : FocusScope {
+                    height: 32px;
+                    accessible-role: list-item;
+                    accessible-label: opcion;
+                    accessible-checked: i == indice;
+                    accessible-action-default => {
+                        indice = i;
+                        elegido(i);
+                        menu.close();
+                    }
+                    key-pressed(ev) => {
+                        if ev.text == Key.Return || ev.text == " " {
+                            indice = i;
+                            elegido(i);
+                            menu.close();
+                            return accept;
+                        }
+                        if ev.text == Key.Escape {
+                            menu.close();
+                            return accept;
+                        }
+                        reject
+                    }
+
+                    ta-opt := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        mouse-cursor: pointer;
+                        clicked => {
+                            indice = i;
+                            elegido(i);
+                            menu.close();
+                        }
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Tema.radio-sm;
+                        background: ta-opt.has-hover ? Tema.superficie-hover
+                            : i == indice ? Tema.seleccion-fondo
+                            : transparent;
+
+                        HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            spacing: 8px;
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: opcion;
+                                font-size: 13px;
+                                font-weight: i == indice ? 600 : 400;
+                                color: Tema.texto;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+
+                            if i == indice : Image {
+                                width: 14px;
+                                height: 14px;
+                                y: (parent.height - self.height) / 2;
+                                source: @image-url("iconos/comprobar.svg");
+                                colorize: Tema.texto;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Sin clip: true ni animate: Rust ya envía niveles suavizados a 30 Hz.
+export component MedidorNivel inherits Rectangle {
+    in property <float> nivel: 0.0; // 0..1
+    in property <bool> activo: true;
+
+    height: 4px;
+    border-radius: 2px;
+    background: Tema.verde-medidor-fondo;
+
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        height: 100%;
+        width: activo ? parent.width * clamp(nivel, 0.0, 1.0) : 0px;
+        border-radius: 2px;
+        background: Tema.verde-medidor;
+    }
+}
+
+export component RelojFijo inherits Text {
+    in property <string> tiempo: "00:00";
+    in property <length> tamano: 14px;
+    in property <color> color-texto: Tema.texto;
+
+    text: tiempo;
+    font-family: Tema.fuente-mono;
+    font-size: tamano;
+    font-weight: 600;
+    color: color-texto;
+    vertical-alignment: center;
+    horizontal-alignment: center;
+}
+
+export component AvisoFlotante inherits Rectangle {
+    in property <string> texto;
+    in property <bool> es-error: false;
+    callback cerrar();
+
+    visible: texto != "";
+    height: self.preferred-height;
+    border-radius: Tema.radio-md;
+    background: es-error ? Tema.error-fondo : Tema.superficie-elevada;
+    border-width: 1px;
+    border-color: es-error ? Tema.error-borde : Tema.borde-fuerte;
+    accessible-role: text;
+    accessible-label: texto;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 6px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        spacing: 8px;
+
+        Image {
+            width: 16px;
+            height: 16px;
+            y: (parent.height - self.height) / 2;
+            source: @image-url("iconos/aviso.svg");
+            colorize: es-error ? Tema.error : Tema.texto-secundario;
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: texto;
+            color: es-error ? Tema.error : Tema.texto;
+            font-size: 12.5px;
+            font-weight: 500;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+
+        BotonIcono {
+            icono: @image-url("iconos/cerrar.svg");
+            etiqueta: "Cerrar aviso";
+            tamano: 26px;
+            tamano-icono: 14px;
+            variante: es-error ? "peligro" : "neutro";
+            pulsado => { cerrar(); }
+        }
+    }
+}

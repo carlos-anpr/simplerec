@@ -1,0 +1,418 @@
+// Capa de selección de área a tamaño de monitor: dibujar, mover, 8 tiradores, 16:9 con Mayús.
+import { Area } from "estado.slint";
+import { Tema } from "tema.slint";
+import { Boton } from "componentes.slint";
+
+component Tirador inherits TouchArea {
+    in property <bool> activo: false;
+    width: 14px;
+    height: 14px;
+
+    Rectangle {
+        width: 10px;
+        height: 10px;
+        x: 2px;
+        y: 2px;
+        border-radius: 5px;
+        background: #FFFFFF;
+        border-width: 2px;
+        border-color: Tema.acento;
+    }
+}
+
+export component SelectorArea inherits Window {
+    title: "SimpleRec area";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    default-font-family: Tema.fuente;
+    // Sin esto, Esc e Intro no llegan a nadie.
+    forward-focus: teclado;
+
+    property <length> min-lado: 64px / max(1.0, Area.escala);
+    property <bool> shift-pulsado: false;
+
+    // Estado de dibujo nuevo
+    property <bool> dibujando: false;
+    property <length> origen-x: 0px;
+    property <length> origen-y: 0px;
+
+    // Estado de arrastre del recuadro
+    property <bool> moviendo: false;
+    property <length> mover-dx: 0px;
+    property <length> mover-dy: 0px;
+
+    // Estado inicial para redimensionar
+    property <length> ini-px: 0px;
+    property <length> ini-py: 0px;
+    property <length> ini-w: 0px;
+    property <length> ini-h: 0px;
+
+    property <int> fis-w: round((Area.ancho / 1px) * max(1.0, Area.escala));
+    property <int> fis-h: round((Area.alto / 1px) * max(1.0, Area.escala));
+
+    function aplicar-rect(x1: length, y1: length, x2: length, y2: length, mantener-16-9: bool) {
+        let cx2 = clamp(x2, 0px, root.width);
+        let cy2 = clamp(y2, 0px, root.height);
+        let dx = cx2 - x1;
+        let dy = cy2 - y1;
+        let w-raw = abs(dx);
+        let h-raw = abs(dy);
+
+        let w = mantener-16-9 ? max(w-raw, h-raw * 16 / 9) : w-raw;
+        let h = mantener-16-9 ? w * 9 / 16 : h-raw;
+
+        let nx = dx >= 0px ? x1 : x1 - w;
+        let ny = dy >= 0px ? y1 : y1 - h;
+
+        let fx = clamp(nx, 0px, max(0px, root.width - min-lado));
+        let fy = clamp(ny, 0px, max(0px, root.height - min-lado));
+        let fw = clamp(w, min-lado, root.width - fx);
+        let fh = clamp(h, min-lado, root.height - fy);
+
+        Area.px = fx;
+        Area.py = fy;
+        Area.ancho = fw;
+        Area.alto = fh;
+        Area.hay = true;
+    }
+
+    teclado := FocusScope {
+        width: 100%;
+        height: 100%;
+
+        key-pressed(ev) => {
+            if ev.modifiers.shift { shift-pulsado = true; }
+            if ev.text == Key.Escape {
+                Area.cancelar();
+                return accept;
+            }
+            if ev.text == Key.Return && Area.hay {
+                Area.aceptar();
+                return accept;
+            }
+            reject
+        }
+
+        key-released(ev) => {
+            if !ev.modifiers.shift { shift-pulsado = false; }
+            reject
+        }
+
+        // Fondo para dibujar un recuadro nuevo arrastrando
+        fondo-ta := TouchArea {
+            width: 100%;
+            height: 100%;
+            mouse-cursor: crosshair;
+
+            pointer-event(ev) => {
+                shift-pulsado = ev.modifiers.shift;
+                if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                    dibujando = true;
+                    origen-x = self.mouse-x;
+                    origen-y = self.mouse-y;
+                    aplicar-rect(origen-x, origen-y, self.mouse-x, self.mouse-y, shift-pulsado);
+                } else if ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left {
+                    dibujando = false;
+                }
+            }
+
+            moved => {
+                if dibujando {
+                    aplicar-rect(origen-x, origen-y, self.mouse-x, self.mouse-y, shift-pulsado);
+                }
+            }
+        }
+
+        // Oscurecido completo cuando aún no hay selección
+        if !Area.hay : Rectangle {
+            width: 100%;
+            height: 100%;
+            background: #00000088;
+
+            Rectangle {
+                width: 340px;
+                height: 64px;
+                border-radius: Tema.radio-lg;
+                background: #1C1B1AE6;
+                border-width: 1px;
+                border-color: #FFFFFF26;
+
+                VerticalLayout {
+                    padding: 12px;
+                    spacing: 4px;
+                    alignment: center;
+                    Text {
+                        text: Area.pista;
+                        color: #FFFFFF;
+                        font-size: 14px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: "Mantén Mayús para 16:9 · Esc para cancelar";
+                        color: #C7C2BC;
+                        font-size: 12px;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Oscurecido en 4 bandas alrededor del recuadro elegido
+        if Area.hay : Rectangle {
+            // Superior
+            Rectangle {
+                x: 0px; y: 0px;
+                width: root.width;
+                height: max(0px, Area.py);
+                background: #0000008A;
+            }
+            // Inferior
+            Rectangle {
+                x: 0px; y: Area.py + Area.alto;
+                width: root.width;
+                height: max(0px, root.height - (Area.py + Area.alto));
+                background: #0000008A;
+            }
+            // Izquierda
+            Rectangle {
+                x: 0px; y: Area.py;
+                width: max(0px, Area.px);
+                height: Area.alto;
+                background: #0000008A;
+            }
+            // Derecha
+            Rectangle {
+                x: Area.px + Area.ancho; y: Area.py;
+                width: max(0px, root.width - (Area.px + Area.ancho));
+                height: Area.alto;
+                background: #0000008A;
+            }
+        }
+
+        // Recuadro activo (arrastrable para mover)
+        if Area.hay : Rectangle {
+            x: Area.px;
+            y: Area.py;
+            width: Area.ancho;
+            height: Area.alto;
+            background: transparent;
+            border-width: 2px;
+            border-color: Tema.acento;
+
+            TouchArea {
+                width: 100%;
+                height: 100%;
+                mouse-cursor: move;
+
+                pointer-event(ev) => {
+                    if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                        moviendo = true;
+                        mover-dx = self.mouse-x;
+                        mover-dy = self.mouse-y;
+                    } else if ev.kind == PointerEventKind.up && ev.button == PointerEventButton.left {
+                        moviendo = false;
+                    }
+                }
+
+                moved => {
+                    if moviendo {
+                        Area.px = clamp(Area.px + self.mouse-x - mover-dx, 0px, max(0px, root.width - Area.ancho));
+                        Area.py = clamp(Area.py + self.mouse-y - mover-dy, 0px, max(0px, root.height - Area.alto));
+                    }
+                }
+            }
+        }
+
+        // 8 tiradores de redimensionado
+        // NW
+        if Area.hay : Tirador {
+            x: Area.px - 7px; y: Area.py - 7px;
+            mouse-cursor: nwse-resize;
+            pointer-event(ev) => {
+                shift-pulsado = ev.modifiers.shift;
+                if ev.kind == PointerEventKind.down {
+                    ini-px = Area.px; ini-py = Area.py; ini-w = Area.ancho; ini-h = Area.alto;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    let rx = ini-px + ini-w;
+                    let ry = ini-py + ini-h;
+                    let nx = clamp(Area.px + self.mouse-x - 7px, 0px, rx - min-lado);
+                    let ny = clamp(Area.py + self.mouse-y - 7px, 0px, ry - min-lado);
+                    aplicar-rect(rx, ry, nx, ny, shift-pulsado);
+                }
+            }
+        }
+        // NE
+        if Area.hay : Tirador {
+            x: Area.px + Area.ancho - 7px; y: Area.py - 7px;
+            mouse-cursor: nesw-resize;
+            pointer-event(ev) => {
+                shift-pulsado = ev.modifiers.shift;
+                if ev.kind == PointerEventKind.down {
+                    ini-px = Area.px; ini-py = Area.py; ini-w = Area.ancho; ini-h = Area.alto;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    let ry = ini-py + ini-h;
+                    let nx = clamp(Area.px + Area.ancho + self.mouse-x - 7px, ini-px + min-lado, root.width);
+                    let ny = clamp(Area.py + self.mouse-y - 7px, 0px, ry - min-lado);
+                    aplicar-rect(ini-px, ry, nx, ny, shift-pulsado);
+                }
+            }
+        }
+        // SW
+        if Area.hay : Tirador {
+            x: Area.px - 7px; y: Area.py + Area.alto - 7px;
+            mouse-cursor: nesw-resize;
+            pointer-event(ev) => {
+                shift-pulsado = ev.modifiers.shift;
+                if ev.kind == PointerEventKind.down {
+                    ini-px = Area.px; ini-py = Area.py; ini-w = Area.ancho; ini-h = Area.alto;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    let rx = ini-px + ini-w;
+                    let nx = clamp(Area.px + self.mouse-x - 7px, 0px, rx - min-lado);
+                    let ny = clamp(Area.py + Area.alto + self.mouse-y - 7px, ini-py + min-lado, root.height);
+                    aplicar-rect(rx, ini-py, nx, ny, shift-pulsado);
+                }
+            }
+        }
+        // SE
+        if Area.hay : Tirador {
+            x: Area.px + Area.ancho - 7px; y: Area.py + Area.alto - 7px;
+            mouse-cursor: nwse-resize;
+            pointer-event(ev) => {
+                shift-pulsado = ev.modifiers.shift;
+                if ev.kind == PointerEventKind.down {
+                    ini-px = Area.px; ini-py = Area.py; ini-w = Area.ancho; ini-h = Area.alto;
+                }
+            }
+            moved => {
+                if self.pressed {
+                    let nx = clamp(Area.px + Area.ancho + self.mouse-x - 7px, ini-px + min-lado, root.width);
+                    let ny = clamp(Area.py + Area.alto + self.mouse-y - 7px, ini-py + min-lado, root.height);
+                    aplicar-rect(ini-px, ini-py, nx, ny, shift-pulsado);
+                }
+            }
+        }
+        // N
+        if Area.hay : Tirador {
+            x: Area.px + Area.ancho / 2 - 7px; y: Area.py - 7px;
+            mouse-cursor: ns-resize;
+            moved => {
+                if self.pressed {
+                    let ry = Area.py + Area.alto;
+                    let ny = clamp(Area.py + self.mouse-y - 7px, 0px, ry - min-lado);
+                    Area.py = ny;
+                    Area.alto = ry - ny;
+                }
+            }
+        }
+        // S
+        if Area.hay : Tirador {
+            x: Area.px + Area.ancho / 2 - 7px; y: Area.py + Area.alto - 7px;
+            mouse-cursor: ns-resize;
+            moved => {
+                if self.pressed {
+                    Area.alto = clamp(Area.alto + self.mouse-y - 7px, min-lado, root.height - Area.py);
+                }
+            }
+        }
+        // W
+        if Area.hay : Tirador {
+            x: Area.px - 7px; y: Area.py + Area.alto / 2 - 7px;
+            mouse-cursor: ew-resize;
+            moved => {
+                if self.pressed {
+                    let rx = Area.px + Area.ancho;
+                    let nx = clamp(Area.px + self.mouse-x - 7px, 0px, rx - min-lado);
+                    Area.px = nx;
+                    Area.ancho = rx - nx;
+                }
+            }
+        }
+        // E
+        if Area.hay : Tirador {
+            x: Area.px + Area.ancho - 7px; y: Area.py + Area.alto / 2 - 7px;
+            mouse-cursor: ew-resize;
+            moved => {
+                if self.pressed {
+                    Area.ancho = clamp(Area.ancho + self.mouse-x - 7px, min-lado, root.width - Area.px);
+                }
+            }
+        }
+
+        // Etiqueta de medidas en píxeles físicos (nunca sale de pantalla)
+        if Area.hay : Rectangle {
+            width: 132px;
+            height: 26px;
+            x: clamp(Area.px, 12px, max(12px, root.width - self.width - 12px));
+            y: Area.py >= 38px ? Area.py - 34px : Area.py + 10px;
+            border-radius: Tema.radio-sm;
+            background: #181716E6;
+            border-width: 1px;
+            border-color: #FFFFFF28;
+
+            Text {
+                text: fis-w + " × " + fis-h + " px";
+                color: #FFFFFF;
+                font-family: Tema.fuente-mono;
+                font-size: 12px;
+                font-weight: 600;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        // Botones Aceptar / Cancelar junto al recuadro (nunca salen de pantalla)
+        if Area.hay : Rectangle {
+            width: 214px;
+            height: 44px;
+            x: clamp(
+                Area.px + Area.ancho - self.width,
+                12px,
+                max(12px, root.width - self.width - 12px)
+            );
+            y: (Area.py + Area.alto + 56px <= root.height)
+                ? Area.py + Area.alto + 10px
+                : (Area.py >= 56px)
+                    ? Area.py - 54px
+                    : clamp(Area.py + Area.alto - 54px, 12px, max(12px, root.height - self.height - 12px));
+            border-radius: Tema.radio-md;
+            background: Tema.superficie-elevada;
+            border-width: 1px;
+            border-color: Tema.borde-fuerte;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: Tema.sombra;
+
+            HorizontalLayout {
+                padding: 5px;
+                spacing: 6px;
+
+                Boton {
+                    horizontal-stretch: 1;
+                    texto: "Cancelar";
+                    variante: "fantasma";
+                    alto: 34px;
+                    pulsado => { Area.cancelar(); }
+                }
+
+                Boton {
+                    horizontal-stretch: 1;
+                    texto: "Usar área";
+                    variante: "primario";
+                    alto: 34px;
+                    pulsado => { Area.aceptar(); }
+                }
+            }
+        }
+    }
+}

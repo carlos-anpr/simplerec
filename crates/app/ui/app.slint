@@ -1,0 +1,187 @@
+// Punto de entrada de la interfaz. Reexporta el contrato, las tres ventanas y Bandeja.
+export {
+    Vista, Fase, TipoFuente, SeccionAjustes,
+    Fuente, Atajo, Resultado,
+    Estado, Fuentes, Ajustes, Acciones, Area
+} from "estado.slint";
+
+export { Barra } from "barra.slint";
+export { SelectorArea } from "selector-area.slint";
+export { Bandeja } from "bandeja.slint";
+
+import { Estado, Ajustes, Acciones, Vista, Fase } from "estado.slint";
+import { Tema } from "tema.slint";
+import { BotonIcono, AvisoFlotante } from "componentes.slint";
+import { VistaInicio } from "vista-inicio.slint";
+import { VistaAjustes } from "vista-ajustes.slint";
+import { VistaFin } from "vista-fin.slint";
+
+export component VentanaPrincipal inherits Window {
+    title: "SimpleRec";
+    width: 440px;
+    height: 660px;
+    no-frame: true;
+    background: Tema.fondo;
+    default-font-family: Tema.fuente;
+
+    property <bool> bloqueado: Estado.fase != Fase.reposo;
+
+    FocusScope {
+        width: 100%;
+        height: 100%;
+        key-pressed(ev) => {
+            if bloqueado { return accept; }
+            if ev.text == Key.Escape {
+                if Estado.vista == Vista.ajustes && Ajustes.atajo-escuchando < 0 {
+                    Estado.vista = Vista.inicio;
+                    return accept;
+                }
+                if Estado.aviso != "" {
+                    Acciones.cerrar-aviso();
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+            spacing: 0px;
+
+            // Barra de título propia (arrastrable)
+            Rectangle {
+                height: 44px;
+                background: transparent;
+
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    pointer-event(ev) => {
+                        if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                            Acciones.arrastrar();
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 10px;
+                    spacing: 4px;
+                    alignment: space-between;
+
+                    // Marca SimpleRec
+                    HorizontalLayout {
+                        spacing: 8px;
+                        Rectangle {
+                            width: 10px;
+                            height: 10px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 5px;
+                            background: Tema.acento;
+                        }
+                        Text {
+                            text: "SimpleRec";
+                            color: Tema.texto;
+                            font-size: 13.5px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Controles de ventana: Ajustes, Minimizar, Cerrar
+                    HorizontalLayout {
+                        spacing: 4px;
+
+                        if Estado.vista != Vista.ajustes : BotonIcono {
+                            icono: @image-url("iconos/ajustes.svg");
+                            etiqueta: "Ajustes";
+                            tamano: 30px;
+                            tamano-icono: 16px;
+                            y: (parent.height - self.height) / 2;
+                            habilitado: !bloqueado;
+                            pulsado => { Estado.vista = Vista.ajustes; }
+                        }
+
+                        BotonIcono {
+                            icono: @image-url("iconos/minimizar.svg");
+                            etiqueta: "Minimizar";
+                            tamano: 30px;
+                            tamano-icono: 15px;
+                            y: (parent.height - self.height) / 2;
+                            pulsado => { Acciones.minimizar(); }
+                        }
+
+                        BotonIcono {
+                            icono: @image-url("iconos/cerrar.svg");
+                            etiqueta: "Cerrar";
+                            tamano: 30px;
+                            tamano-icono: 15px;
+                            y: (parent.height - self.height) / 2;
+                            variante: "cerrar";
+                            pulsado => { Acciones.cerrar(); }
+                        }
+                    }
+                }
+            }
+
+            // Área de contenido sin capas de opacidad para no penalizar femtovg a 30 Hz
+            Rectangle {
+                vertical-stretch: 1;
+
+                // Vista Inicio
+                if Estado.vista == Vista.inicio || Estado.vista == Vista.ajustes : Rectangle {
+                    x: Estado.vista == Vista.ajustes ? -36px : 0px;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    animate x { duration: Tema.t-vista; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+                    VistaInicio {
+                        width: 100%;
+                        height: 100%;
+                    }
+                }
+
+                // Vista Fin
+                if Estado.vista == Vista.fin : VistaFin {
+                    width: 100%;
+                    height: 100%;
+                }
+
+                // Vista Ajustes (entra deslizándose desde la derecha)
+                Rectangle {
+                    x: Estado.vista == Vista.ajustes ? 0px : parent.width;
+                    y: 0px;
+                    width: parent.width;
+                    height: parent.height;
+                    visible: Estado.vista == Vista.ajustes || self.x < parent.width;
+                    animate x { duration: Tema.t-vista; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+                    VistaAjustes {
+                        width: 100%;
+                        height: 100%;
+                    }
+                }
+
+                // Bloqueo total de cambios cuando Estado.fase != Fase.reposo
+                if bloqueado : TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    mouse-cursor: default;
+                }
+            }
+        }
+
+        // Aviso flotante (arriba, nunca tapa el botón de grabar)
+        if Estado.aviso != "" : AvisoFlotante {
+            x: 16px;
+            y: 48px;
+            width: parent.width - 32px;
+            height: self.preferred-height;
+            texto: Estado.aviso;
+            es-error: Estado.aviso-es-error;
+            cerrar => { Acciones.cerrar-aviso(); }
+        }
+    }
+}

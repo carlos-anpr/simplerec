@@ -1,0 +1,78 @@
+// Sistema de diseño y tokens de color (grafito cálido en oscuro, alabastro cálido en claro).
+import { Estado } from "estado.slint";
+
+export global Tema {
+    in property <bool> oscuro: Estado.tema-oscuro;
+
+    // Superficies
+    out property <color> fondo: oscuro ? #181716 : #F7F5F2;
+    out property <color> superficie: oscuro ? #22201E : #FFFFFF;
+    out property <color> superficie-sutil: oscuro ? #2A2725 : #EFECE7;
+    out property <color> superficie-hover: oscuro ? #332F2C : #E6E2DC;
+    out property <color> superficie-activa: oscuro ? #3D3834 : #DCD7CF;
+    out property <color> superficie-elevada: oscuro ? #282523 : #FFFFFF;
+
+    // Selección neutra (sin coral ni rojo)
+    out property <color> seleccion-fondo: oscuro ? #2D2A27 : #ECE8E1;
+    out property <color> seleccion-borde: oscuro ? #C8C2B8 : #3B3733;
+
+    // Contraste neutro (interruptores, deslizadores, foco, Reproducir)
+    out property <color> contraste: oscuro ? #EAE6E0 : #22201E;
+    out property <color> contraste-hover: oscuro ? #F5F2EC : #35322F;
+    out property <color> contraste-pulsado: oscuro ? #D6D0C7 : #141312;
+    out property <color> texto-sobre-contraste: oscuro ? #181716 : #FFFFFF;
+
+    // Bordes
+    out property <color> borde: oscuro ? #36322F : #E2DDD6;
+    out property <color> borde-fuerte: oscuro ? #4B4641 : #C9C3BA;
+
+    // Texto (contraste AA garantizado)
+    out property <color> texto: oscuro ? #F3F1EE : #1D1B19;
+    out property <color> texto-secundario: oscuro ? #ACA69F : #5C5751;
+    out property <color> texto-tenue: oscuro ? #807A73 : #78726B;
+    out property <color> texto-desactivado: oscuro ? #5A5550 : #A6A098;
+
+    // Acento único: coral de grabación (solo grabar, punto/parar barra, marco área, logo)
+    out property <color> acento: oscuro ? #FF5A4F : #DF4237;
+    out property <color> acento-boton: oscuro ? #E2463C : #D93B30;
+    out property <color> acento-boton-hover: oscuro ? #F0544A : #C43228;
+    out property <color> acento-boton-pulsado: oscuro ? #C93A31 : #AE2A21;
+    out property <color> acento-suave: oscuro ? #FF5A4F26 : #DF42371A;
+    out property <color> texto-sobre-acento: #FFFFFF;
+
+    // Ámbar: solo para pausa
+    out property <color> ambar: oscuro ? #F5A524 : #D97706;
+    out property <color> ambar-suave: oscuro ? #F5A52424 : #D977061C;
+    out property <color> ambar-borde: oscuro ? #F5A52470 : #D9770666;
+    out property <color> ambar-texto: oscuro ? #F9C062 : #92400E;
+
+    // Verde: solo en el medidor de audio
+    out property <color> verde-medidor: oscuro ? #34C77B : #16A34A;
+    out property <color> verde-medidor-fondo: oscuro ? #2F2C29 : #E5E1DB;
+
+    // Error / aviso (rojo carmesí distinto del coral, siempre con icono)
+    out property <color> error: oscuro ? #EC6A75 : #B4232E;
+    out property <color> error-fondo: oscuro ? #331B1F : #FDECEE;
+    out property <color> error-borde: oscuro ? #7A323D : #F3BCC3;
+
+    // Foco de teclado (contraste neutro)
+    out property <color> foco: contraste;
+
+    // Sombra
+    out property <color> sombra: oscuro ? #00000075 : #1D1B1926;
+
+    // Tipografía
+    out property <string> fuente: "Segoe UI Variable";
+    out property <string> fuente-mono: "Cascadia Mono";
+
+    // Rejilla de 4 px y radios
+    out property <length> radio-sm: 6px;
+    out property <length> radio-md: 10px;
+    out property <length> radio-lg: 14px;
+    out property <length> radio-pildora: 999px;
+
+    // Tiempos de animación
+    out property <duration> t-rapido: 130ms;
+    out property <duration> t-normal: 200ms;
+    out property <duration> t-vista: 220ms;
+}

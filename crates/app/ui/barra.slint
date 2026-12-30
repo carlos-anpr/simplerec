@@ -1,0 +1,260 @@
+// Barra flotante de grabación: píldora compacta, arrastrable y sin redibujados en reposo.
+import { Estado, Acciones, Fase } from "estado.slint";
+import { Tema } from "tema.slint";
+import { BotonIcono, MedidorNivel, RelojFijo } from "componentes.slint";
+
+export component Barra inherits Window {
+    title: "SimpleRec barra";
+    no-frame: true;
+    always-on-top: true;
+    background: transparent;
+    width: 388px;
+    height: 92px;
+    default-font-family: Tema.fuente;
+
+    property <bool> es-cuenta: Estado.fase == Fase.cuenta-atras;
+    property <bool> es-preparando: Estado.fase == Fase.preparando;
+    property <bool> es-pausa: Estado.fase == Fase.pausada;
+    property <bool> es-guardando: Estado.fase == Fase.guardando;
+    property <bool> es-grabando: Estado.fase == Fase.grabando;
+
+    property <length> ancho-pildora: es-cuenta ? 204px
+        : es-guardando ? 186px
+        : 340px;
+
+    pildora := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 18px;
+        width: ancho-pildora;
+        height: 52px;
+        background: transparent;
+
+        animate width { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+        // Fondo con sombra cacheado en femtovg para no recalcular el desenfoque a 30 Hz
+        Rectangle {
+            width: 100%;
+            height: 100%;
+            border-radius: 26px;
+            background: es-pausa
+                ? (Tema.oscuro ? #2B2318 : #FFF6E5)
+                : Tema.superficie-elevada;
+            border-width: 1px;
+            border-color: es-pausa ? Tema.ambar-borde : Tema.borde-fuerte;
+            drop-shadow-blur: 10px;
+            drop-shadow-offset-y: 3px;
+            drop-shadow-color: Tema.sombra;
+            cache-rendering-hint: true;
+            animate background { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            animate border-color { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+        }
+
+        // Arrastrable desde cualquier zona sin botón
+        TouchArea {
+            width: 100%;
+            height: 100%;
+            pointer-event(ev) => {
+                if ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left {
+                    Acciones.arrastrar-barra();
+                }
+            }
+        }
+
+        // === CUENTA ATRÁS ===
+        if es-cuenta : HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 10px;
+            spacing: 10px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 8px;
+
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: 14px;
+                    background: Tema.acento-suave;
+
+                    Text {
+                        text: Estado.cuenta;
+                        color: Tema.acento;
+                        font-family: Tema.fuente-mono;
+                        font-size: 16px;
+                        font-weight: 700;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Text {
+                    text: "Empieza ya…";
+                    color: Tema.texto;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+
+            BotonIcono {
+                icono: @image-url("iconos/cerrar.svg");
+                etiqueta: "Cancelar cuenta atrás";
+                tamano: 32px;
+                tamano-icono: 15px;
+                radio: 16px;
+                y: (parent.height - self.height) / 2;
+                variante: "cerrar";
+                pulsado => { Acciones.grabar(); }
+            }
+        }
+
+        // === PREPARANDO / GRABANDO / PAUSADA ===
+        if es-preparando || es-grabando || es-pausa : HorizontalLayout {
+            padding-left: 14px;
+            padding-right: 10px;
+            spacing: 8px;
+
+            // Indicador fijo (apagado en preparando, coral en grabando, ámbar en pausa)
+            Rectangle {
+                width: 9px;
+                height: 9px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4.5px;
+                background: es-preparando ? Tema.borde-fuerte
+                    : es-pausa ? Tema.ambar
+                    : Tema.acento;
+                animate background { duration: Tema.t-normal; easing: cubic-bezier(0.2, 0, 0, 1); }
+            }
+
+            // Tiempo en celda de ancho fijo
+            RelojFijo {
+                min-width: 52px;
+                tiempo: es-preparando ? "00:00" : Estado.tiempo;
+                tamano: 14px;
+                color-texto: es-preparando ? Tema.texto-secundario
+                    : es-pausa ? Tema.ambar-texto
+                    : Tema.texto;
+            }
+
+            // Estado pausa o medidor de micro
+            if es-pausa : Rectangle {
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 11px;
+                background: Tema.ambar-suave;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        text: "Pausa";
+                        color: Tema.ambar-texto;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            if es-preparando || es-grabando : VerticalLayout {
+                alignment: center;
+                width: 44px;
+                MedidorNivel {
+                    nivel: es-preparando ? 0.0 : Estado.nivel-mic;
+                    activo: !es-preparando && !Estado.mic-silenciado;
+                }
+            }
+
+            // Espaciador flexible
+            Rectangle { horizontal-stretch: 1; }
+
+            // Separador vertical sutil
+            Rectangle {
+                width: 1px;
+                height: 22px;
+                y: (parent.height - self.height) / 2;
+                background: es-pausa ? Tema.ambar-borde : Tema.borde;
+            }
+
+            // Botones de control (desactivados en preparando)
+            HorizontalLayout {
+                spacing: 4px;
+
+                BotonIcono {
+                    icono: Estado.mic-silenciado
+                        ? @image-url("iconos/micro-off.svg")
+                        : @image-url("iconos/micro.svg");
+                    etiqueta: Estado.mic-silenciado ? "Activar micrófono" : "Silenciar micrófono";
+                    tamano: 32px;
+                    tamano-icono: 15px;
+                    radio: 16px;
+                    y: (parent.height - self.height) / 2;
+                    habilitado: !es-preparando;
+                    activo: !es-preparando && Estado.mic-silenciado;
+                    pulsado => { Acciones.silenciar(); }
+                }
+
+                BotonIcono {
+                    icono: es-pausa
+                        ? @image-url("iconos/reproducir.svg")
+                        : @image-url("iconos/pausa.svg");
+                    etiqueta: es-pausa ? "Reanudar grabación" : "Pausar grabación";
+                    tamano: 32px;
+                    tamano-icono: 15px;
+                    radio: 16px;
+                    y: (parent.height - self.height) / 2;
+                    habilitado: !es-preparando;
+                    variante: es-pausa ? "ambar" : "neutro";
+                    pulsado => { Acciones.pausar(); }
+                }
+
+                BotonIcono {
+                    icono: @image-url("iconos/parar.svg");
+                    etiqueta: "Finalizar grabación";
+                    tamano: 32px;
+                    tamano-icono: 14px;
+                    radio: 16px;
+                    y: (parent.height - self.height) / 2;
+                    habilitado: !es-preparando;
+                    variante: "acento";
+                    pulsado => { Acciones.finalizar(); }
+                }
+
+                BotonIcono {
+                    icono: @image-url("iconos/ocultar.svg");
+                    etiqueta: "Ocultar barra flotante";
+                    tamano: 30px;
+                    tamano-icono: 15px;
+                    radio: 15px;
+                    y: (parent.height - self.height) / 2;
+                    habilitado: !es-preparando;
+                    pulsado => { Acciones.ocultar-barra(); }
+                }
+            }
+        }
+
+        // === GUARDANDO ===
+        if es-guardando : HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            alignment: center;
+
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - self.height) / 2;
+                border-radius: 4px;
+                background: Tema.texto-secundario;
+            }
+
+            Text {
+                text: "Guardando vídeo…";
+                color: Tema.texto;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+            }
+        }
+    }
+}

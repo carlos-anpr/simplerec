@@ -1,0 +1,6 @@
+/target*
+/dist
+*.log
+/pruebas
+/logs
+__pycache__/

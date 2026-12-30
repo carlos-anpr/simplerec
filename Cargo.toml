@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.95"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+# Para iterar: casi igual de rápido en marcha, mucho menos en compilar.
+[profile.rapido]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

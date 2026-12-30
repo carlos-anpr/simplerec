@@ -1,0 +1,922 @@
+// Vista principal de inicio: elegir qué grabar, comprobar audio y pulsar grabar.
+import { ListView } from "std-widgets.slint";
+import { Estado, Fuentes, Ajustes, Acciones, Vista, Fase, TipoFuente, SeccionAjustes, Fuente } from "estado.slint";
+import { Tema } from "tema.slint";
+import { Boton, BotonIcono, Interruptor, Segmentos, MedidorNivel } from "componentes.slint";
+
+component FilaAudio inherits Rectangle {
+    in property <image> icono-activo;
+    in property <image> icono-inactivo;
+    in property <string> titulo;
+    in property <string> dispositivo;
+    in property <float> nivel: 0.0;
+    in-out property <bool> activo: true;
+    in property <bool> habilitado: true;
+    in property <string> error: "";
+    callback cambiado(bool);
+
+    border-radius: Tema.radio-md;
+    background: error != "" ? Tema.error-fondo : Tema.superficie;
+    border-width: 1px;
+    border-color: error != "" ? Tema.error-borde : Tema.borde;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 10px;
+
+        // Icono de fuente de audio (o icono de error cuando falla)
+        Rectangle {
+            width: 30px;
+            height: 30px;
+            y: (parent.height - self.height) / 2;
+            border-radius: Tema.radio-sm;
+            background: error != "" ? transparent : Tema.superficie-sutil;
+
+            Image {
+                width: 16px;
+                height: 16px;
+                source: error != "" ? @image-url("iconos/aviso.svg")
+                    : activo ? icono-activo : icono-inactivo;
+                colorize: error != "" ? Tema.error
+                    : activo ? Tema.texto
+                    : Tema.texto-tenue;
+            }
+        }
+
+        // Nombre + medidor o error
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 5px;
+            alignment: center;
+
+            HorizontalLayout {
+                spacing: 6px;
+                Text {
+                    text: titulo;
+                    color: activo ? Tema.texto : Tema.texto-secundario;
+                    font-size: 13px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: dispositivo != "" ? "· " + dispositivo : "";
+                    color: Tema.texto-tenue;
+                    font-size: 12px;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            if error != "" : Text {
+                text: error;
+                color: Tema.error;
+                font-size: 11.5px;
+                font-weight: 500;
+                wrap: word-wrap;
+            }
+
+            if error == "" : MedidorNivel {
+                nivel: nivel;
+                activo: activo;
+            }
+        }
+
+        // Interruptor
+        VerticalLayout {
+            alignment: center;
+            Interruptor {
+                activo <=> root.activo;
+                habilitado: root.habilitado;
+                etiqueta: titulo;
+                cambiado(v) => { root.cambiado(v); }
+            }
+        }
+    }
+}
+
+export component VistaInicio inherits Rectangle {
+    background: transparent;
+
+    property <bool> bloqueado: Estado.fase != Fase.reposo;
+    property <bool> hay-pantalla: Fuentes.pantalla >= 0 && Fuentes.pantalla < Fuentes.pantallas.length;
+    property <bool> hay-ventana: Fuentes.ventana >= 0 && Fuentes.ventana < Fuentes.ventanas.length;
+    property <bool> hay-area: Fuentes.area != "";
+
+    property <bool> puede-grabar: !bloqueado && !Fuentes.cargando && (
+        (Fuentes.tipo == TipoFuente.pantalla && hay-pantalla)
+        || (Fuentes.tipo == TipoFuente.ventana && hay-ventana)
+        || (Fuentes.tipo == TipoFuente.area && hay-area)
+    );
+
+    property <string> nombre-mic: (Ajustes.microfono >= 0 && Ajustes.microfono < Ajustes.microfonos.length)
+        ? Ajustes.microfonos[Ajustes.microfono] : "Predeterminado";
+    property <string> nombre-salida: (Ajustes.salida >= 0 && Ajustes.salida < Ajustes.salidas.length)
+        ? Ajustes.salidas[Ajustes.salida] : "Predeterminado";
+    property <string> atajo-grabar: Ajustes.atajos.length > 0 ? Ajustes.atajos[0].teclas : "";
+
+    property <bool> mostrar-lista-pantallas: Fuentes.tipo == TipoFuente.pantalla && Fuentes.pantallas.length > 1;
+    property <bool> mostrar-lista-ventanas: Fuentes.tipo == TipoFuente.ventana && Fuentes.ventanas.length > 0;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 4px;
+        padding-bottom: 16px;
+        spacing: 12px;
+
+        // 1. Selector de tipo de fuente
+        HorizontalLayout {
+            spacing: 8px;
+
+            Segmentos {
+                horizontal-stretch: 1;
+                etiqueta: "Qué grabar";
+                habilitado: !bloqueado;
+                opciones: ["Pantalla", "Ventana", "Área"];
+                iconos: [
+                    @image-url("iconos/pantalla.svg"),
+                    @image-url("iconos/ventana.svg"),
+                    @image-url("iconos/area.svg"),
+                ];
+                indice: Fuentes.tipo == TipoFuente.pantalla ? 0
+                    : Fuentes.tipo == TipoFuente.ventana ? 1 : 2;
+                elegido(i) => {
+                    if i == 0 {
+                        Fuentes.tipo = TipoFuente.pantalla;
+                        Fuentes.elegir-tipo(TipoFuente.pantalla);
+                    } else if i == 1 {
+                        Fuentes.tipo = TipoFuente.ventana;
+                        Fuentes.elegir-tipo(TipoFuente.ventana);
+                    } else {
+                        Fuentes.tipo = TipoFuente.area;
+                        Fuentes.elegir-tipo(TipoFuente.area);
+                    }
+                }
+            }
+
+            if Fuentes.tipo != TipoFuente.area : BotonIcono {
+                icono: @image-url("iconos/refrescar.svg");
+                etiqueta: "Actualizar pantallas y ventanas";
+                tamano: 36px;
+                tamano-icono: 16px;
+                radio: Tema.radio-md;
+                habilitado: !bloqueado && !Fuentes.cargando;
+                pulsado => { Fuentes.refrescar(); }
+            }
+        }
+
+        // 2. Tarjeta de vista previa (cacheada en femtovg para no redibujar al 30 Hz del medidor)
+        Rectangle {
+            height: (mostrar-lista-pantallas || mostrar-lista-ventanas) ? 148px : 228px;
+            border-radius: Tema.radio-lg;
+            background: Tema.superficie;
+            border-width: 1px;
+            border-color: Tema.borde;
+            clip: true;
+            cache-rendering-hint: true;
+
+            // Estado cargando
+            if Fuentes.cargando : VerticalLayout {
+                alignment: center;
+                spacing: 8px;
+                Image {
+                    width: 24px;
+                    height: 24px;
+                    x: (parent.width - self.width) / 2;
+                    source: @image-url("iconos/refrescar.svg");
+                    colorize: Tema.texto-tenue;
+                }
+                Text {
+                    text: "Buscando pantallas y ventanas…";
+                    color: Tema.texto-secundario;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                }
+            }
+
+            // MODO PANTALLA
+            if !Fuentes.cargando && Fuentes.tipo == TipoFuente.pantalla : Rectangle {
+                width: 100%;
+                height: 100%;
+
+                if hay-pantalla && Fuentes.pantallas[Fuentes.pantalla].con-miniatura : Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Fuentes.pantallas[Fuentes.pantalla].miniatura;
+                    image-fit: cover;
+                }
+
+                if hay-pantalla && !Fuentes.pantallas[Fuentes.pantalla].con-miniatura : VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Image {
+                        width: 28px;
+                        height: 28px;
+                        x: (parent.width - self.width) / 2;
+                        source: @image-url("iconos/pantalla.svg");
+                        colorize: Tema.texto-tenue;
+                    }
+                    Text {
+                        text: Fuentes.pantallas[Fuentes.pantalla].nombre;
+                        color: Tema.texto;
+                        font-size: 13px;
+                        font-weight: 500;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                if !hay-pantalla : VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    padding: 16px;
+                    Image {
+                        width: 26px;
+                        height: 26px;
+                        x: (parent.width - self.width) / 2;
+                        source: @image-url("iconos/pantalla.svg");
+                        colorize: Tema.texto-tenue;
+                    }
+                    Text {
+                        text: "No se encontró ninguna pantalla";
+                        color: Tema.texto-secundario;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Boton {
+                            texto: "Volver a buscar";
+                            alto: 32px;
+                            habilitado: !bloqueado;
+                            pulsado => { Fuentes.refrescar(); }
+                        }
+                    }
+                }
+
+                // Etiqueta inferior sobre la miniatura
+                if hay-pantalla : Rectangle {
+                    x: 10px;
+                    y: parent.height - self.height - 10px;
+                    width: min(self.preferred-width, parent.width - 20px);
+                    height: 26px;
+                    border-radius: Tema.radio-sm;
+                    background: #141312CC;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Fuentes.pantallas[Fuentes.pantalla].nombre;
+                            color: #F5F3F0;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if Fuentes.pantallas[Fuentes.pantalla].detalle != "" : Text {
+                            horizontal-stretch: 0;
+                            text: Fuentes.pantallas[Fuentes.pantalla].detalle;
+                            color: #C7C2BC;
+                            font-size: 11.5px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // MODO VENTANA
+            if !Fuentes.cargando && Fuentes.tipo == TipoFuente.ventana : Rectangle {
+                width: 100%;
+                height: 100%;
+
+                if hay-ventana && Fuentes.ventanas[Fuentes.ventana].con-miniatura : Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Fuentes.ventanas[Fuentes.ventana].miniatura;
+                    image-fit: cover;
+                }
+
+                if hay-ventana && !Fuentes.ventanas[Fuentes.ventana].con-miniatura : VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    padding: 16px;
+                    Image {
+                        width: 28px;
+                        height: 28px;
+                        x: (parent.width - self.width) / 2;
+                        source: @image-url("iconos/ventana.svg");
+                        colorize: Tema.texto-tenue;
+                    }
+                    Text {
+                        text: Fuentes.ventanas[Fuentes.ventana].nombre;
+                        color: Tema.texto;
+                        font-size: 13px;
+                        font-weight: 500;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                if !hay-ventana : VerticalLayout {
+                    alignment: center;
+                    spacing: 8px;
+                    padding: 16px;
+                    Image {
+                        width: 26px;
+                        height: 26px;
+                        x: (parent.width - self.width) / 2;
+                        source: @image-url("iconos/ventana.svg");
+                        colorize: Tema.texto-tenue;
+                    }
+                    Text {
+                        text: Fuentes.ventanas.length == 0
+                            ? "No hay ventanas disponibles"
+                            : "Elige una ventana de la lista";
+                        color: Tema.texto-secundario;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                    }
+                    if Fuentes.ventanas.length == 0 : HorizontalLayout {
+                        alignment: center;
+                        Boton {
+                            texto: "Actualizar";
+                            alto: 32px;
+                            habilitado: !bloqueado;
+                            pulsado => { Fuentes.refrescar(); }
+                        }
+                    }
+                }
+
+                if hay-ventana : Rectangle {
+                    x: 10px;
+                    y: parent.height - self.height - 10px;
+                    width: min(self.preferred-width, parent.width - 20px);
+                    height: 26px;
+                    border-radius: Tema.radio-sm;
+                    background: #141312CC;
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                        Text {
+                            horizontal-stretch: 1;
+                            text: Fuentes.ventanas[Fuentes.ventana].nombre;
+                            color: #F5F3F0;
+                            font-size: 12px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        if Fuentes.ventanas[Fuentes.ventana].detalle != "" : Text {
+                            horizontal-stretch: 0;
+                            text: Fuentes.ventanas[Fuentes.ventana].detalle;
+                            color: #C7C2BC;
+                            font-size: 11.5px;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // MODO ÁREA
+            if !Fuentes.cargando && Fuentes.tipo == TipoFuente.area : Rectangle {
+                width: 100%;
+                height: 100%;
+
+                if hay-area : Image {
+                    width: 100%;
+                    height: 100%;
+                    source: Fuentes.area-miniatura;
+                    image-fit: cover;
+                }
+
+                if !hay-area : VerticalLayout {
+                    alignment: center;
+                    spacing: 10px;
+                    padding: 20px;
+
+                    Image {
+                        width: 28px;
+                        height: 28px;
+                        x: (parent.width - self.width) / 2;
+                        source: @image-url("iconos/area.svg");
+                        colorize: Tema.texto-secundario;
+                    }
+                    Text {
+                        text: "Dibuja un recuadro sobre lo que quieras mostrar";
+                        color: Tema.texto-secundario;
+                        font-size: 13px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        Boton {
+                            texto: "Elegir área";
+                            variante: "secundario";
+                            con-icono: true;
+                            icono: @image-url("iconos/area.svg");
+                            alto: 34px;
+                            habilitado: !bloqueado;
+                            pulsado => { Fuentes.dibujar-area(); }
+                        }
+                    }
+                }
+
+                if hay-area : HorizontalLayout {
+                    x: 10px;
+                    y: parent.height - 36px;
+                    width: parent.width - 20px;
+                    height: 28px;
+                    alignment: space-between;
+
+                    Rectangle {
+                        border-radius: Tema.radio-sm;
+                        background: #141312CC;
+                        HorizontalLayout {
+                            padding-left: 8px;
+                            padding-right: 8px;
+                            Text {
+                                text: Fuentes.area + " px";
+                                color: #F5F3F0;
+                                font-size: 12px;
+                                font-weight: 600;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    FocusScope {
+                        enabled: !bloqueado;
+                        accessible-role: button;
+                        accessible-label: "Cambiar área";
+                        accessible-enabled: !bloqueado;
+                        accessible-action-default => {
+                            if !bloqueado { Fuentes.dibujar-area(); }
+                        }
+                        key-pressed(ev) => {
+                            if !bloqueado && (ev.text == Key.Return || ev.text == " ") {
+                                Fuentes.dibujar-area();
+                                return accept;
+                            }
+                            reject
+                        }
+
+                        ta-area := TouchArea {
+                            width: 100%;
+                            height: 100%;
+                            enabled: !bloqueado;
+                            mouse-cursor: bloqueado ? default : pointer;
+                            clicked => { Fuentes.dibujar-area(); }
+                        }
+                        Rectangle {
+                            border-radius: Tema.radio-sm;
+                            background: ta-area.has-hover ? #282624E6 : #141312CC;
+                            border-width: 1px;
+                            border-color: parent.has-focus ? Tema.foco : #FFFFFF30;
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                Text {
+                                    text: "Cambiar área";
+                                    color: #FFFFFF;
+                                    font-size: 12px;
+                                    font-weight: 500;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Lista desplazable con selección neutra + marca de verificación
+        if !Fuentes.cargando && mostrar-lista-pantallas : ListView {
+            vertical-stretch: 1;
+            min-height: 76px;
+            for f[i] in Fuentes.pantallas : Rectangle {
+                height: 48px;
+                background: transparent;
+
+                FocusScope {
+                    width: 100%;
+                    height: 44px;
+                    enabled: !bloqueado;
+                    accessible-role: list-item;
+                    accessible-label: f.nombre + " " + f.detalle;
+                    accessible-checked: i == Fuentes.pantalla;
+                    accessible-enabled: !bloqueado;
+                    accessible-action-default => {
+                        if !bloqueado {
+                            Fuentes.pantalla = i;
+                            Fuentes.elegir-pantalla(i);
+                        }
+                    }
+                    key-pressed(ev) => {
+                        if !bloqueado && (ev.text == Key.Return || ev.text == " ") {
+                            Fuentes.pantalla = i;
+                            Fuentes.elegir-pantalla(i);
+                            return accept;
+                        }
+                        reject
+                    }
+
+                    ta-pant := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        enabled: !bloqueado;
+                        mouse-cursor: bloqueado ? default : pointer;
+                        clicked => {
+                            Fuentes.pantalla = i;
+                            Fuentes.elegir-pantalla(i);
+                        }
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Tema.radio-md;
+                        background: i == Fuentes.pantalla ? Tema.seleccion-fondo
+                            : ta-pant.has-hover ? Tema.superficie-hover : Tema.superficie;
+                        border-width: parent.has-focus ? 1.5px : 1px;
+                        border-color: parent.has-focus ? Tema.foco
+                            : i == Fuentes.pantalla ? Tema.seleccion-borde : Tema.borde;
+
+                        HorizontalLayout {
+                            padding: 5px;
+                            padding-right: 10px;
+                            spacing: 10px;
+
+                            Rectangle {
+                                width: 56px;
+                                height: 34px;
+                                border-radius: 5px;
+                                background: Tema.superficie-sutil;
+                                clip: true;
+                                cache-rendering-hint: true;
+                                if f.con-miniatura : Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: f.miniatura;
+                                    image-fit: cover;
+                                }
+                                if !f.con-miniatura : Image {
+                                    width: 16px;
+                                    height: 16px;
+                                    source: @image-url("iconos/pantalla.svg");
+                                    colorize: Tema.texto-tenue;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 1px;
+                                Text {
+                                    text: f.nombre;
+                                    color: Tema.texto;
+                                    font-size: 12.5px;
+                                    font-weight: i == Fuentes.pantalla ? 600 : 500;
+                                    overflow: elide;
+                                }
+                                if f.detalle != "" : Text {
+                                    text: f.detalle;
+                                    color: Tema.texto-tenue;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if i == Fuentes.pantalla : Image {
+                                width: 15px;
+                                height: 15px;
+                                y: (parent.height - self.height) / 2;
+                                source: @image-url("iconos/comprobar.svg");
+                                colorize: Tema.texto;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if !Fuentes.cargando && mostrar-lista-ventanas : ListView {
+            vertical-stretch: 1;
+            min-height: 76px;
+            for f[i] in Fuentes.ventanas : Rectangle {
+                height: 48px;
+                background: transparent;
+
+                FocusScope {
+                    width: 100%;
+                    height: 44px;
+                    enabled: !bloqueado;
+                    accessible-role: list-item;
+                    accessible-label: f.nombre + " " + f.detalle;
+                    accessible-checked: i == Fuentes.ventana;
+                    accessible-enabled: !bloqueado;
+                    accessible-action-default => {
+                        if !bloqueado {
+                            Fuentes.ventana = i;
+                            Fuentes.elegir-ventana(i);
+                        }
+                    }
+                    key-pressed(ev) => {
+                        if !bloqueado && (ev.text == Key.Return || ev.text == " ") {
+                            Fuentes.ventana = i;
+                            Fuentes.elegir-ventana(i);
+                            return accept;
+                        }
+                        reject
+                    }
+
+                    ta-vent := TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        enabled: !bloqueado;
+                        mouse-cursor: bloqueado ? default : pointer;
+                        clicked => {
+                            Fuentes.ventana = i;
+                            Fuentes.elegir-ventana(i);
+                        }
+                    }
+
+                    Rectangle {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: Tema.radio-md;
+                        background: i == Fuentes.ventana ? Tema.seleccion-fondo
+                            : ta-vent.has-hover ? Tema.superficie-hover : Tema.superficie;
+                        border-width: parent.has-focus ? 1.5px : 1px;
+                        border-color: parent.has-focus ? Tema.foco
+                            : i == Fuentes.ventana ? Tema.seleccion-borde : Tema.borde;
+
+                        HorizontalLayout {
+                            padding: 5px;
+                            padding-right: 10px;
+                            spacing: 10px;
+
+                            Rectangle {
+                                width: 56px;
+                                height: 34px;
+                                border-radius: 5px;
+                                background: Tema.superficie-sutil;
+                                clip: true;
+                                cache-rendering-hint: true;
+                                if f.con-miniatura : Image {
+                                    width: 100%;
+                                    height: 100%;
+                                    source: f.miniatura;
+                                    image-fit: cover;
+                                }
+                                if !f.con-miniatura : Image {
+                                    width: 16px;
+                                    height: 16px;
+                                    source: @image-url("iconos/ventana.svg");
+                                    colorize: Tema.texto-tenue;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 1px;
+                                Text {
+                                    text: f.nombre;
+                                    color: Tema.texto;
+                                    font-size: 12.5px;
+                                    font-weight: i == Fuentes.ventana ? 600 : 500;
+                                    overflow: elide;
+                                }
+                                if f.detalle != "" : Text {
+                                    text: f.detalle;
+                                    color: Tema.texto-tenue;
+                                    font-size: 11px;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if i == Fuentes.ventana : Image {
+                                width: 15px;
+                                height: 15px;
+                                y: (parent.height - self.height) / 2;
+                                source: @image-url("iconos/comprobar.svg");
+                                colorize: Tema.texto;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Filas de audio (fluyen directamente bajo la miniatura cuando no hay lista)
+        VerticalLayout {
+            spacing: 8px;
+
+            FilaAudio {
+                icono-activo: @image-url("iconos/micro.svg");
+                icono-inactivo: @image-url("iconos/micro-off.svg");
+                titulo: "Micrófono";
+                dispositivo: nombre-mic;
+                nivel: Estado.nivel-mic;
+                activo <=> Ajustes.mic;
+                habilitado: !bloqueado;
+                error: Estado.error-mic;
+                cambiado(_) => { Ajustes.cambiado(); }
+            }
+
+            FilaAudio {
+                icono-activo: @image-url("iconos/altavoz.svg");
+                icono-inactivo: @image-url("iconos/altavoz-off.svg");
+                titulo: "Audio del sistema";
+                dispositivo: nombre-salida;
+                nivel: Estado.nivel-sistema;
+                activo <=> Ajustes.sistema;
+                habilitado: !bloqueado;
+                error: Estado.error-sistema;
+                cambiado(_) => { Ajustes.cambiado(); }
+            }
+        }
+
+        // Espaciador libre encima de la línea de resumen cuando no hay lista
+        if Fuentes.cargando || (!mostrar-lista-pantallas && !mostrar-lista-ventanas) : Rectangle {
+            vertical-stretch: 1;
+        }
+
+        // 5. Resumen de vídeo (abre Ajustes)
+        FocusScope {
+            height: 30px;
+            enabled: !bloqueado;
+            accessible-role: button;
+            accessible-label: "Ajustes de vídeo: " + Estado.resumen-video;
+            accessible-enabled: !bloqueado;
+            accessible-action-default => {
+                if !bloqueado {
+                    Ajustes.seccion = SeccionAjustes.video;
+                    Estado.vista = Vista.ajustes;
+                }
+            }
+            key-pressed(ev) => {
+                if !bloqueado && (ev.text == Key.Return || ev.text == " ") {
+                    Ajustes.seccion = SeccionAjustes.video;
+                    Estado.vista = Vista.ajustes;
+                    return accept;
+                }
+                reject
+            }
+
+            ta-res := TouchArea {
+                enabled: !bloqueado;
+                mouse-cursor: bloqueado ? default : pointer;
+                clicked => {
+                    Ajustes.seccion = SeccionAjustes.video;
+                    Estado.vista = Vista.ajustes;
+                }
+            }
+
+            Rectangle {
+                width: 100%;
+                height: 100%;
+                border-radius: Tema.radio-sm;
+                background: ta-res.has-hover && !bloqueado ? Tema.superficie-sutil : transparent;
+                border-width: parent.has-focus ? 2px : 0px;
+                border-color: Tema.foco;
+
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 6px;
+                    alignment: space-between;
+
+                    Text {
+                        text: Estado.resumen-video != "" ? Estado.resumen-video : "Ajustes de vídeo";
+                        color: Tema.texto-secundario;
+                        font-size: 12px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: "Cambiar";
+                            color: ta-res.has-hover && !bloqueado ? Tema.texto : Tema.texto-tenue;
+                            font-size: 12px;
+                            vertical-alignment: center;
+                        }
+                        Image {
+                            width: 14px;
+                            height: 14px;
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("iconos/chevron-derecha.svg");
+                            colorize: ta-res.has-hover && !bloqueado ? Tema.texto : Tema.texto-tenue;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Botón protagonista de grabar + espacio disponible y atajo
+        VerticalLayout {
+            spacing: 6px;
+
+            FocusScope {
+                height: 52px;
+                enabled: puede-grabar;
+                accessible-role: button;
+                accessible-label: Estado.fase == Fase.preparando ? "Preparando grabación" : "Grabar";
+                accessible-enabled: puede-grabar;
+                accessible-action-default => {
+                    if puede-grabar { Acciones.grabar(); }
+                }
+
+                key-pressed(ev) => {
+                    if puede-grabar && (ev.text == Key.Return || ev.text == " ") {
+                        Acciones.grabar();
+                        return accept;
+                    }
+                    reject
+                }
+
+                ta-rec := TouchArea {
+                    enabled: puede-grabar;
+                    mouse-cursor: puede-grabar ? pointer : default;
+                    clicked => { Acciones.grabar(); }
+                }
+
+                Rectangle {
+                    x: -2px;
+                    y: -2px;
+                    width: parent.width + 4px;
+                    height: parent.height + 4px;
+                    border-radius: Tema.radio-lg + 2px;
+                    border-width: parent.has-focus ? 2px : 0px;
+                    border-color: Tema.foco;
+                }
+
+                Rectangle {
+                    width: 100%;
+                    height: 100%;
+                    border-radius: Tema.radio-lg;
+                    background: !puede-grabar ? Tema.superficie-sutil
+                        : ta-rec.pressed ? Tema.acento-boton-pulsado
+                        : ta-rec.has-hover ? Tema.acento-boton-hover
+                        : Tema.acento-boton;
+                    animate background { duration: Tema.t-rapido; easing: cubic-bezier(0.2, 0, 0, 1); }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        alignment: center;
+
+                        if Estado.fase != Fase.preparando : Rectangle {
+                            width: 12px;
+                            height: 12px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 6px;
+                            background: puede-grabar ? Tema.texto-sobre-acento : Tema.texto-desactivado;
+                        }
+
+                        Text {
+                            text: Estado.fase == Fase.preparando ? "Preparando…" : "Grabar";
+                            color: puede-grabar ? Tema.texto-sobre-acento : Tema.texto-desactivado;
+                            font-size: 16px;
+                            font-weight: 600;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            // Pie: espacio libre y atajo de teclado (oculto si está vacío)
+            HorizontalLayout {
+                padding-left: 4px;
+                padding-right: 4px;
+                alignment: space-between;
+
+                Text {
+                    text: Estado.espacio;
+                    color: Tema.texto-tenue;
+                    font-size: 11.5px;
+                    vertical-alignment: center;
+                }
+
+                if atajo-grabar != "" : Text {
+                    text: atajo-grabar;
+                    color: Tema.texto-tenue;
+                    font-size: 11.5px;
+                    font-weight: 500;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}
